@@ -172,7 +172,7 @@ const StoryImage: React.FC<{
     );
 };
 
-// Seamless Auto-Playing Fluid Photo Carousel for Minimal Mode (no backward rewind)
+// Seamless Auto-Playing Fluid Photo Carousel for Minimal Mode (explicit GPU slide + Ken Burns + progress bar)
 const MinimalCarousel: React.FC<{
     items: Post[];
     paused: boolean;
@@ -181,11 +181,13 @@ const MinimalCarousel: React.FC<{
     const [currentIdx, setCurrentIdx] = useState(0);
     const [prevIdx, setPrevIdx] = useState<number | null>(null);
     const [direction, setDirection] = useState<1 | -1>(1);
+    const [transitionTick, setTransitionTick] = useState(0);
     const [isHovered, setIsHovered] = useState(false);
     const touchStartX = useRef<number | null>(null);
 
     const safeIdx = items.length > 0 ? currentIdx % items.length : 0;
     const currentItem = items[safeIdx];
+    const leavingItem = prevIdx !== null && prevIdx !== safeIdx ? items[prevIdx % items.length] : null;
 
     const goToIndex = useCallback(
         (nextIndex: number, dir: 1 | -1 = 1) => {
@@ -195,6 +197,7 @@ const MinimalCarousel: React.FC<{
             setDirection(dir);
             setPrevIdx(safeIdx);
             setCurrentIdx(normalized);
+            setTransitionTick(t => t + 1);
         },
         [items.length, safeIdx]
     );
@@ -251,39 +254,46 @@ const MinimalCarousel: React.FC<{
                 aria-label={`Ver foto ${safeIdx + 1} de ${items.length}: ${currentItem.title}`}
                 className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden shadow-xl border border-soft-gray/35 bg-warm-white cursor-zoom-in group"
             >
-                {items.map((item, idx) => {
-                    const isActive = idx === safeIdx;
-                    const isLeaving = idx === prevIdx && idx !== safeIdx;
-                    const translateClass = isActive
-                        ? 'translate-x-0 opacity-100 scale-100 z-10'
-                        : isLeaving
+                {/* Outgoing slide */}
+                {leavingItem && (
+                    <div
+                        key={`exit-${leavingItem.id}-${transitionTick}`}
+                        className={`absolute inset-0 z-0 will-change-transform ${
+                            direction === 1 ? 'carousel-exit-next' : 'carousel-exit-prev'
+                        }`}
+                    >
+                        <img
+                            src={leavingItem.imageUrl}
+                            alt={leavingItem.title}
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover"
+                        />
+                    </div>
+                )}
+
+                {/* Incoming / active slide with Ken Burns drift */}
+                <div
+                    key={`enter-${currentItem.id}-${transitionTick}`}
+                    className={`absolute inset-0 z-10 will-change-transform ${
+                        transitionTick > 0
                             ? direction === 1
-                                ? '-translate-x-6 opacity-0 scale-[1.03] z-0'
-                                : 'translate-x-6 opacity-0 scale-[1.03] z-0'
-                            : direction === 1
-                                ? 'translate-x-6 opacity-0 scale-105 pointer-events-none z-0'
-                                : '-translate-x-6 opacity-0 scale-105 pointer-events-none z-0';
+                                ? 'carousel-enter-next'
+                                : 'carousel-enter-prev'
+                            : ''
+                    }`}
+                >
+                    <img
+                        src={currentItem.imageUrl}
+                        alt={currentItem.title}
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover carousel-ken-burns will-change-transform"
+                    />
+                </div>
 
-                    return (
-                        <div
-                            key={item.id}
-                            className={`absolute inset-0 transition-all duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${translateClass}`}
-                        >
-                            <img
-                                src={item.imageUrl}
-                                alt={item.title}
-                                referrerPolicy="no-referrer"
-                                className={`h-full w-full object-cover transition-transform duration-[4800ms] ease-out will-change-transform ${
-                                    isActive ? 'scale-[1.07]' : 'scale-100'
-                                }`}
-                            />
-                        </div>
-                    );
-                })}
-
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-3.5 pt-10 flex items-end justify-between gap-2">
+                {/* Caption & Counter */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-3.5 pt-10 flex items-end justify-between gap-2">
                     <p
-                        key={currentItem.id}
+                        key={`cap-${currentItem.id}-${transitionTick}`}
                         className="text-white font-cormorant italic text-sm sm:text-base leading-snug text-left line-clamp-2 animate-fadeInMessage"
                     >
                         {currentItem.imageCaption?.replace(/\n/g, ' ') || currentItem.title}
@@ -292,6 +302,16 @@ const MinimalCarousel: React.FC<{
                         {safeIdx + 1}/{items.length}
                     </span>
                 </div>
+
+                {/* Animated slide timer bar */}
+                {items.length > 1 && !paused && !isHovered && (
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] z-30 bg-white/15">
+                        <div
+                            key={`prog-${transitionTick}`}
+                            className="h-full w-full bg-lilac carousel-progress-bar"
+                        />
+                    </div>
+                )}
 
                 {items.length > 1 && (
                     <>

@@ -98,6 +98,36 @@ html.dark-candle {
   100% { transform: translateY(105vh) rotate(320deg); opacity: 0; }
 }
 
+@keyframes carouselEnterNext {
+  0% { transform: translate3d(100%, 0, 0); opacity: 0.35; }
+  100% { transform: translate3d(0, 0, 0); opacity: 1; }
+}
+
+@keyframes carouselExitNext {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+  100% { transform: translate3d(-35%, 0, 0) scale(0.95); opacity: 0; }
+}
+
+@keyframes carouselEnterPrev {
+  0% { transform: translate3d(-100%, 0, 0); opacity: 0.35; }
+  100% { transform: translate3d(0, 0, 0); opacity: 1; }
+}
+
+@keyframes carouselExitPrev {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+  100% { transform: translate3d(35%, 0, 0) scale(0.95); opacity: 0; }
+}
+
+@keyframes carouselKenBurns {
+  0% { transform: scale(1) translate3d(0, 0, 0); }
+  100% { transform: scale(1.09) translate3d(-1.5%, -1%, 0); }
+}
+
+@keyframes carouselProgressBar {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+
 @layer base {
   body {
     scroll-behavior: smooth;
@@ -145,6 +175,31 @@ html.dark-candle {
 
 .petal {
   animation: petalFall linear forwards;
+}
+
+.carousel-enter-next {
+  animation: carouselEnterNext 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.carousel-exit-next {
+  animation: carouselExitNext 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.carousel-enter-prev {
+  animation: carouselEnterPrev 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.carousel-exit-prev {
+  animation: carouselExitPrev 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.carousel-ken-burns {
+  animation: carouselKenBurns 4.5s ease-out forwards;
+}
+
+.carousel-progress-bar {
+  transform-origin: left center;
+  animation: carouselProgressBar 4.2s linear forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
