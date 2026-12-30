@@ -540,16 +540,16 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
         : '';
 
     const containerPositionClass = inline
-        ? 'relative w-full max-w-[360px] mx-auto z-20'
+        ? 'relative w-full max-w-[min(360px,92vw)] mx-auto z-20'
         : `fixed bottom-4 right-4 z-[200] transition-all duration-700 ${
               shouldPlay ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10 pointer-events-none'
           } ${isMinimized ? 'w-auto' : 'left-4 md:left-auto md:right-6 md:bottom-6 md:w-[310px]'}`;
 
-    // Unoccluded portal on document.body (z-[1] above bg-cream, tiny 0.015 opacity, zero transform/backdrop-blur parent)
+    // Unoccluded portal on document.body (z-[1] above bg-cream, sub-quantization 0.004 opacity)
     const mediaPortal = typeof document !== 'undefined'
         ? createPortal(
               <div
-                  className="fixed bottom-2 right-2 w-[200px] h-[113px] overflow-hidden opacity-[0.015] pointer-events-none z-[1]"
+                  className="fixed bottom-2 right-2 w-[200px] h-[113px] overflow-hidden opacity-[0.004] pointer-events-none z-[1]"
                   aria-hidden="true"
               >
                   {useYouTube ? (
@@ -599,8 +599,8 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                         </button>
                     </div>
                 ) : (
-                    <div className="bg-warm-white/95 rounded-2xl p-4 border border-lilac/45 shadow-xl">
-                        <div className="flex gap-3 items-center mb-3">
+                    <div className="bg-warm-white/95 rounded-2xl p-3 sm:p-3.5 border border-lilac/45 shadow-xl">
+                        <div className="flex gap-3 items-center mb-2">
                             <div className="w-11 h-11 bg-gradient-to-br from-purple to-plum rounded-xl shrink-0 shadow-sm relative overflow-hidden flex items-center justify-center">
                                 {thumbUrl && (
                                     <img
@@ -664,7 +664,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                             </div>
                         </div>
 
-                        <div className="space-y-1.5 mb-2.5">
+                        <div className="space-y-1 mb-1.5">
                             <div
                                 role="slider"
                                 tabIndex={0}
@@ -708,7 +708,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                             </div>
                         </div>
 
-                        <div className="min-h-[2.4rem] flex flex-col items-center justify-center text-center px-2">
+                        <div className="min-h-[2.1rem] flex flex-col items-center justify-center text-center px-2">
                             {loadError ? (
                                 <span className="font-cormorant text-xs italic text-text-soft">
                                     Não foi possível carregar o áudio neste navegador.

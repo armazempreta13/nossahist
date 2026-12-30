@@ -224,7 +224,7 @@ const MinimalCarousel: React.FC<{
 
     return (
         <div
-            className="max-w-[360px] w-full mx-auto space-y-2.5"
+            className="max-w-[min(360px,92vw)] w-full mx-auto space-y-1.5 sm:space-y-2"
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
             onTouchStart={(e) => {
@@ -252,7 +252,7 @@ const MinimalCarousel: React.FC<{
                     }
                 }}
                 aria-label={`Ver foto ${safeIdx + 1} de ${items.length}: ${currentItem.title}`}
-                className="relative h-[300px] sm:h-[340px] w-full rounded-2xl overflow-hidden shadow-xl border border-soft-gray/35 bg-warm-white cursor-zoom-in group"
+                className="relative h-[clamp(175px,33dvh,300px)] w-full rounded-2xl overflow-hidden shadow-xl border border-soft-gray/35 bg-warm-white cursor-zoom-in group"
             >
                 {/* Outgoing slide */}
                 {leavingItem && (
@@ -343,7 +343,7 @@ const MinimalCarousel: React.FC<{
 
             <p
                 key={`cap-${currentItem.id}-${transitionTick}`}
-                className="text-text-soft font-cormorant italic text-sm leading-snug text-center line-clamp-2 min-h-[2.25rem] flex items-center justify-center px-2 animate-fadeInMessage"
+                className="text-text-soft font-cormorant italic text-xs sm:text-sm leading-snug text-center truncate px-2 animate-fadeInMessage"
             >
                 {currentItem.imageCaption?.replace(/\n/g, ' ') || currentItem.title}
             </p>
@@ -633,19 +633,19 @@ const PublicStory: React.FC<PublicStoryProps> = ({
 
     if (config.minimalMode) {
         return (
-            <div className="relative min-h-screen bg-cream text-text-dark flex flex-col items-center justify-center px-6 py-8 overflow-hidden">
+            <div className="relative h-dvh w-full bg-cream text-text-dark flex flex-col items-center justify-center px-4 py-3 sm:py-5 overflow-hidden">
                 <div className="fixed inset-0 pointer-events-none z-40 grain-bg opacity-45" aria-hidden="true" />
                 <div
                     aria-hidden="true"
                     className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] rounded-full bg-lilac/25 blur-[140px] pointer-events-none"
                 />
 
-                <main className="relative z-10 w-full max-w-xl text-center space-y-6 animate-fadeInUp">
-                    <div className="space-y-3">
-                        <h1 className="text-3xl sm:text-5xl font-cormorant italic font-light text-text-dark leading-snug">
+                <main className="relative z-10 w-full max-w-xl text-center space-y-3 sm:space-y-4 animate-fadeInUp">
+                    <div className="space-y-1 sm:space-y-2">
+                        <h1 className="text-[clamp(1.6rem,4.2dvh,2.75rem)] font-cormorant italic font-light text-text-dark leading-tight">
                             {config.minimalMessage || 'ainda sinto a sua falta.'}
                         </h1>
-                        <p className="text-xl sm:text-2xl font-cormorant italic font-light text-text-soft leading-relaxed">
+                        <p className="text-[clamp(0.95rem,2.4dvh,1.4rem)] font-cormorant italic font-light text-text-soft leading-snug">
                             {config.minimalSubmessage || 'e ainda espero você voltar.'}
                         </p>
                     </div>
@@ -671,15 +671,6 @@ const PublicStory: React.FC<PublicStoryProps> = ({
                         inline={true}
                     />
                 </main>
-                <button
-                    type="button"
-                    onClick={onAdminClick}
-                    aria-label="Abrir painel admin"
-                    title="Painel Admin (/admin ou digite 'love')"
-                    className="fixed bottom-3 left-3 z-30 p-2 rounded-full text-text-soft/25 hover:text-plum hover:bg-warm-white/80 transition-all"
-                >
-                    <Lock size={13} />
-                </button>
                 {lightboxModal}
             </div>
         );

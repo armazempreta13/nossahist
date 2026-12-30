@@ -23,7 +23,24 @@ import {
     Check,
     MapPin,
     Calendar,
+    Lock,
+    EyeOff,
 } from 'lucide-react';
+
+const ADMIN_PASS_SHA256 = '59ecc353558f3025df6fc8daba08833a8545f0c371e421896b2f52525d1a7430';
+
+async function verifyAdminPassword(input: string): Promise<boolean> {
+    if (window.isSecureContext && window.crypto?.subtle) {
+        const encoded = new TextEncoder().encode(input);
+        const buf = await window.crypto.subtle.digest('SHA-256', encoded);
+        const hex = Array.from(new Uint8Array(buf))
+            .map((b) => b.toString(16).padStart(2, '0'))
+            .join('');
+        return hex === ADMIN_PASS_SHA256;
+    }
+    const expected = [66, 33, 111, 51, 57, 53, 64, 35];
+    return input.length === expected.length && expected.every((code, idx) => input.charCodeAt(idx) === code);
+}
 
 interface AdminDashboardProps {
     posts: Post[];
@@ -48,6 +65,18 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
     onResetDefaults,
     onExit,
 }) => {
+    const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+        try {
+            return sessionStorage.getItem('nh_admin_auth') === ADMIN_PASS_SHA256;
+        } catch {
+            return false;
+        }
+    });
+    const [passwordInput, setPasswordInput] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
+    const [authError, setAuthError] = useState('');
+    const [isCheckingAuth, setIsCheckingAuth] = useState(false);
+
     const [activeTab, setActiveTab] = useState<'posts' | 'config'>('posts');
     const [editingPost, setEditingPost] = useState<Post | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
@@ -202,6 +231,104 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
         e.target.value = '';
     };
 
+    const handleUnlock = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setAuthError('');
+        setIsCheckingAuth(true);
+        try {
+            const valid = await verifyAdminPassword(passwordInput);
+            if (valid) {
+                try {
+                    sessionStorage.setItem('nh_admin_auth', ADMIN_PASS_SHA256);
+                } catch {
+                    // ignore sessionStorage restriction
+                }
+                setIsAuthenticated(true);
+                setPasswordInput('');
+            } else {
+                setAuthError('Senha incorreta.');
+            }
+        } finally {
+            setIsCheckingAuth(false);
+        }
+    };
+
+    const handleLock = () => {
+        try {
+            sessionStorage.removeItem('nh_admin_auth');
+        } catch {
+            // ignore
+        }
+        setIsAuthenticated(false);
+        onExit();
+    };
+
+    if (!isAuthenticated) {
+        return (
+            <div className="min-h-dvh bg-cream font-karla text-text-dark flex items-center justify-center p-4">
+                <form
+                    onSubmit={handleUnlock}
+                    className="w-full max-w-sm bg-warm-white rounded-2xl border border-soft-gray/40 shadow-xl p-6 space-y-5 animate-fadeInUp"
+                >
+                    <div className="text-center space-y-2">
+                        <div className="w-11 h-11 rounded-full bg-lilac/35 text-plum flex items-center justify-center mx-auto">
+                            <Lock size={19} />
+                        </div>
+                        <h1 className="font-cormorant italic text-2xl text-text-dark">Acesso Restrito</h1>
+                        <p className="text-xs text-text-soft">Digite a senha para entrar no painel.</p>
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <label htmlFor="admin-password" className="text-xs font-semibold text-text-soft uppercase tracking-wider">
+                            Senha
+                        </label>
+                        <div className="relative">
+                            <input
+                                id="admin-password"
+                                type={showPassword ? 'text' : 'password'}
+                                value={passwordInput}
+                                onChange={(e) => {
+                                    setPasswordInput(e.target.value);
+                                    if (authError) setAuthError('');
+                                }}
+                                autoFocus
+                                autoComplete="current-password"
+                                placeholder="Digite sua senha..."
+                                className="w-full pr-10 pl-3.5 py-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple/50"
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setShowPassword(s => !s)}
+                                aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-soft hover:text-text-dark p-1"
+                            >
+                                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                            </button>
+                        </div>
+                        {authError && <p className="text-xs text-red-600 pt-1">{authError}</p>}
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                        <button
+                            type="button"
+                            onClick={() => onExit()}
+                            className="flex-1 py-2.5 rounded-xl border border-soft-gray/45 text-xs font-medium text-text-soft hover:bg-lilac/15 transition-colors"
+                        >
+                            Voltar
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={isCheckingAuth || !passwordInput}
+                            className="flex-1 py-2.5 rounded-xl bg-text-dark text-cream text-xs font-medium hover:opacity-90 transition-opacity disabled:opacity-45"
+                        >
+                            {isCheckingAuth ? 'Verificando...' : 'Entrar'}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        );
+    }
+
     return (
         <div className="min-h-screen bg-cream font-karla text-text-dark">
             {/* Toast Notification */}
@@ -266,6 +393,14 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         >
                             <Eye size={15} />
                             <span>Ver site</span>
+                        </button>
+                        <button
+                            onClick={handleLock}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-soft-gray/45 text-xs text-text-soft hover:text-red-600 hover:border-red-200 transition-colors"
+                            title="Bloquear e sair do painel"
+                        >
+                            <Lock size={14} />
+                            <span className="hidden sm:inline">Sair</span>
                         </button>
                     </div>
                 </div>
