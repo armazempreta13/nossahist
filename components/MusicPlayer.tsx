@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { Play, Pause, Volume2, VolumeX, Minimize2, Maximize2, ExternalLink } from 'lucide-react';
+import { Play, Pause, Volume2, VolumeX, Minimize2, Maximize2, ExternalLink, Repeat } from 'lucide-react';
 
 interface MusicPlayerProps {
     title: string;
@@ -51,10 +51,12 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
     const useYouTube = Boolean(youtubeId);
 
     const [isPlaying, setIsPlaying] = useState(false);
+    const [isBuffering, setIsBuffering] = useState(false);
+    const [isLooping, setIsLooping] = useState(true);
     const [progress, setProgress] = useState(0);
     const [duration, setDuration] = useState(0);
     const [position, setPosition] = useState(0);
-    const [volume, setVolume] = useState(80);
+    const [volume, setVolume] = useState(85);
     const [isMuted, setIsMuted] = useState(false);
     const [isMinimized, setIsMinimized] = useState(false);
     const [widgetReady, setWidgetReady] = useState(false);
@@ -67,9 +69,12 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
     const progressInterval = useRef<ReturnType<typeof setInterval> | null>(null);
     const hasAutoStarted = useRef(false);
     const isFinished = useRef(false);
-    const volumeRef = useRef({ volume: 80, isMuted: false });
+    const isLoopRestarting = useRef(false);
+    const volumeRef = useRef({ volume: 85, isMuted: false });
+    const loopRef = useRef(isLooping);
 
     volumeRef.current = { volume, isMuted };
+    loopRef.current = isLooping;
 
     const clearProgress = useCallback(() => {
         if (progressInterval.current) {
@@ -78,7 +83,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
         }
     }, []);
 
-    // YouTube Player Initialization (StrictMode-safe with imperative child mount node)
+    // YouTube Player Initialization (StrictMode-safe + unoccluded portal on document.body)
     useEffect(() => {
         if (!useYouTube || !youtubeId) return;
 
@@ -86,6 +91,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
         setWidgetReady(false);
         setLoadError(false);
         setIsPlaying(false);
+        setIsBuffering(false);
         setProgress(0);
         setPosition(0);
         setDuration(0);
@@ -104,12 +110,13 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
 
             ytHostRef.current.innerHTML = '';
             const mountNode = document.createElement('div');
+            mountNode.className = 'w-full h-full';
             ytHostRef.current.appendChild(mountNode);
 
             ytPlayerRef.current = new window.YT.Player(mountNode, {
                 videoId: youtubeId,
                 width: '200',
-                height: '200',
+                height: '113',
                 playerVars: {
                     autoplay: 0,
                     controls: 0,
@@ -136,7 +143,11 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                     onStateChange: (event: any) => {
                         if (cancelled || !window.YT?.PlayerState) return;
                         const state = event.data;
-                        if (state === window.YT.PlayerState.PLAYING) {
+                        if (state === window.YT.PlayerState.BUFFERING) {
+                            setIsBuffering(true);
+                        } else if (state === window.YT.PlayerState.PLAYING) {
+                            isLoopRestarting.current = false;
+                            setIsBuffering(false);
                             setIsPlaying(true);
                             isFinished.current = false;
                             clearProgress();
@@ -150,19 +161,39 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                                     setPosition(posMs);
                                     setProgress((posMs / durMs) * 100);
                                 }
-                            }, 500);
+                            }, 350);
                         } else if (state === window.YT.PlayerState.PAUSED) {
+                            if (isLoopRestarting.current) return;
+                            setIsBuffering(false);
                             setIsPlaying(false);
                             clearProgress();
                         } else if (state === window.YT.PlayerState.ENDED) {
-                            setIsPlaying(false);
-                            setProgress(100);
-                            isFinished.current = true;
+                            setIsBuffering(false);
                             clearProgress();
+                            if (loopRef.current) {
+                                isLoopRestarting.current = true;
+                                isFinished.current = false;
+                                setProgress(0);
+                                setPosition(0);
+                                ytPlayerRef.current?.seekTo?.(0, true);
+                                setTimeout(() => {
+                                    if (!cancelled) {
+                                        ytPlayerRef.current?.playVideo?.();
+                                    }
+                                }, 80);
+                            } else {
+                                setIsPlaying(false);
+                                setProgress(100);
+                                const durMs = (ytPlayerRef.current?.getDuration?.() || 0) * 1000;
+                                if (durMs > 0) setPosition(durMs);
+                                isFinished.current = true;
+                            }
                         }
                     },
                     onError: () => {
                         if (cancelled) return;
+                        isLoopRestarting.current = false;
+                        setIsBuffering(false);
                         setLoadError(true);
                         setIsPlaying(false);
                         clearProgress();
@@ -228,6 +259,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
 
             widget.bind(window.SC.Widget.Events.PLAY, () => {
                 setIsPlaying(true);
+                setIsBuffering(false);
                 isFinished.current = false;
                 clearProgress();
                 progressInterval.current = setInterval(() => {
@@ -265,10 +297,17 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                     widget.getDuration((dur: number) => {
                         const pct = dur > 0 ? (pos / dur) * 100 : 0;
                         if (pct >= 98) {
-                            setIsPlaying(false);
-                            setProgress(100);
-                            clearProgress();
-                            isFinished.current = true;
+                            if (loopRef.current) {
+                                isFinished.current = false;
+                                widget.seekTo(0);
+                                widget.play();
+                            } else {
+                                setIsPlaying(false);
+                                setProgress(100);
+                                if (dur > 0) setPosition(dur);
+                                clearProgress();
+                                isFinished.current = true;
+                            }
                         } else {
                             isFinished.current = false;
                             widget.seekTo(pos);
@@ -310,7 +349,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
         return () => clearProgress();
     }, [useYouTube, soundcloudUrl, initSoundCloudWidget, clearProgress]);
 
-    // Auto-start only when triggered after a user click (e.g. story start)
+    // Auto-start only when explicitly requested after user action
     useEffect(() => {
         if (!shouldPlay || !widgetReady || hasAutoStarted.current) return;
         hasAutoStarted.current = true;
@@ -338,7 +377,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
         }
     }, [volume, isMuted, widgetReady, useYouTube]);
 
-    const togglePlay = () => {
+    const togglePlay = useCallback(() => {
         if (!widgetReady) return;
 
         if (useYouTube && ytPlayerRef.current) {
@@ -351,6 +390,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                 return;
             }
             if (isPlaying) {
+                isLoopRestarting.current = false;
                 ytPlayerRef.current.pauseVideo?.();
             } else {
                 ytPlayerRef.current.playVideo?.();
@@ -372,7 +412,29 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
         } else {
             scWidgetRef.current.play();
         }
-    };
+    }, [widgetReady, useYouTube, isPlaying]);
+
+    // MediaSession metadata for mobile background & lock screen controls
+    useEffect(() => {
+        if (!('mediaSession' in navigator)) return;
+        try {
+            navigator.mediaSession.metadata = new MediaMetadata({
+                title,
+                artist,
+                artwork: youtubeId
+                    ? [{ src: `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`, sizes: '480x360', type: 'image/jpeg' }]
+                    : [],
+            });
+            navigator.mediaSession.setActionHandler('play', () => {
+                if (!isPlaying) togglePlay();
+            });
+            navigator.mediaSession.setActionHandler('pause', () => {
+                if (isPlaying) togglePlay();
+            });
+        } catch {
+            // ignore unsupported browser features
+        }
+    }, [title, artist, youtubeId, isPlaying, togglePlay]);
 
     const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
         if (!widgetReady || duration <= 0) return;
@@ -404,15 +466,15 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
               shouldPlay ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10 pointer-events-none'
           } ${isMinimized ? 'w-auto' : 'left-4 md:left-auto md:right-6 md:bottom-6 md:w-[310px]'}`;
 
-    // Render iframe engine directly on document.body (in-viewport 200x200 with near-zero opacity so Chrome/YouTube never throttle audio)
+    // Unoccluded portal on document.body (z-[1] above bg-cream, tiny 0.015 opacity, zero transform/backdrop-blur parent)
     const mediaPortal = typeof document !== 'undefined'
         ? createPortal(
               <div
-                  className="fixed bottom-0 right-0 w-[200px] h-[200px] overflow-hidden opacity-[0.005] pointer-events-none -z-10"
+                  className="fixed bottom-2 right-2 w-[200px] h-[113px] overflow-hidden opacity-[0.015] pointer-events-none z-[1]"
                   aria-hidden="true"
               >
                   {useYouTube ? (
-                      <div ref={ytHostRef} />
+                      <div ref={ytHostRef} className="w-full h-full" />
                   ) : (
                       <iframe
                           key={externalHref}
@@ -437,7 +499,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
 
             <aside aria-label="Música" className={containerPositionClass}>
                 {!inline && isMinimized ? (
-                    <div className="flex items-center gap-2 bg-warm-white/95 backdrop-blur-xl rounded-full px-3 py-2 border border-lilac/40 shadow-lg">
+                    <div className="flex items-center gap-2 bg-warm-white/95 rounded-full px-3 py-2 border border-lilac/40 shadow-lg">
                         <button
                             onClick={togglePlay}
                             className="w-8 h-8 rounded-full bg-purple text-white flex items-center justify-center hover:bg-plum transition-colors"
@@ -458,7 +520,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                         </button>
                     </div>
                 ) : (
-                    <div className="bg-warm-white/90 backdrop-blur-xl rounded-2xl p-4 border border-lilac/45 shadow-xl">
+                    <div className="bg-warm-white/95 rounded-2xl p-4 border border-lilac/45 shadow-xl">
                         <div className="flex gap-3 items-center mb-3">
                             <div className="w-11 h-11 bg-gradient-to-br from-purple to-plum rounded-xl shrink-0 shadow-sm relative overflow-hidden flex items-center justify-center">
                                 {thumbUrl && (
@@ -481,11 +543,24 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                                     <span className="relative z-10 text-base text-white drop-shadow select-none">♪</span>
                                 )}
                             </div>
-                            <div className="flex-1 min-w-0">
+                            <div className="flex-1 min-w-0 text-left">
                                 <div className="font-crimson text-base font-semibold text-text-dark leading-tight truncate">{title}</div>
-                                <div className="font-karla text-xs text-text-soft truncate">{artist}</div>
+                                <div className="font-karla text-xs text-text-soft truncate">
+                                    {isBuffering ? 'carregando áudio...' : artist}
+                                </div>
                             </div>
                             <div className="flex items-center gap-1">
+                                <button
+                                    onClick={() => setIsLooping(l => !l)}
+                                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
+                                        isLooping ? 'text-plum bg-lilac/30' : 'text-text-soft/60 hover:bg-lilac/20'
+                                    }`}
+                                    aria-label={isLooping ? 'Desativar repetição' : 'Repetir música'}
+                                    title={isLooping ? 'Repetição ativa' : 'Repetir música'}
+                                    aria-pressed={isLooping}
+                                >
+                                    <Repeat size={14} />
+                                </button>
                                 <button
                                     onClick={togglePlay}
                                     disabled={!widgetReady && !loadError}
@@ -554,20 +629,19 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                             </div>
                         </div>
 
-                        {loadError ? (
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                            <div className="font-cormorant text-xs italic text-text-soft truncate">
+                                {lyric?.replace(/"/g, '') || ''}
+                            </div>
                             <a
                                 href={externalHref}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex items-center justify-center gap-1.5 text-[11px] font-karla text-plum hover:underline py-1"
+                                className="inline-flex items-center gap-1 text-[10px] font-karla text-plum hover:underline shrink-0"
                             >
-                                Ouvir no YouTube <ExternalLink size={11} />
+                                {loadError ? 'Abrir no YouTube' : 'YouTube'} <ExternalLink size={10} />
                             </a>
-                        ) : (
-                            <div className="font-cormorant text-xs italic text-text-soft text-center leading-relaxed px-2 truncate">
-                                {lyric?.replace(/"/g, '') || ''}
-                            </div>
-                        )}
+                        </div>
                     </div>
                 )}
             </aside>

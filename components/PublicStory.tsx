@@ -172,6 +172,142 @@ const StoryImage: React.FC<{
     );
 };
 
+// Sleek Auto-Playing Fluid Photo Carousel for Minimal Mode
+const MinimalCarousel: React.FC<{
+    items: Post[];
+    paused: boolean;
+    onOpenLightbox: (postId: string) => void;
+}> = ({ items, paused, onOpenLightbox }) => {
+    const [currentIdx, setCurrentIdx] = useState(0);
+    const [isHovered, setIsHovered] = useState(false);
+    const touchStartX = useRef<number | null>(null);
+
+    const safeIdx = items.length > 0 ? currentIdx % items.length : 0;
+    const currentItem = items[safeIdx];
+
+    useEffect(() => {
+        if (items.length <= 1 || paused || isHovered) return;
+        const timer = setInterval(() => {
+            setCurrentIdx(prev => (prev + 1) % items.length);
+        }, 4200);
+        return () => clearInterval(timer);
+    }, [items.length, paused, isHovered]);
+
+    if (!items.length || !currentItem) return null;
+
+    const goPrev = (e?: React.MouseEvent) => {
+        e?.stopPropagation();
+        setCurrentIdx(prev => (prev - 1 + items.length) % items.length);
+    };
+
+    const goNext = (e?: React.MouseEvent) => {
+        e?.stopPropagation();
+        setCurrentIdx(prev => (prev + 1) % items.length);
+    };
+
+    return (
+        <div
+            className="max-w-[360px] w-full mx-auto space-y-2.5"
+            onMouseEnter={() => setIsHovered(true)}
+            onMouseLeave={() => setIsHovered(false)}
+            onTouchStart={(e) => {
+                touchStartX.current = e.touches[0]?.clientX ?? null;
+            }}
+            onTouchEnd={(e) => {
+                if (touchStartX.current === null) return;
+                const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+                const diff = touchStartX.current - endX;
+                if (Math.abs(diff) > 36) {
+                    if (diff > 0) goNext();
+                    else goPrev();
+                }
+                touchStartX.current = null;
+            }}
+        >
+            <div
+                role="button"
+                tabIndex={0}
+                onClick={() => onOpenLightbox(currentItem.id)}
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onOpenLightbox(currentItem.id);
+                    }
+                }}
+                aria-label={`Ver foto ${safeIdx + 1} de ${items.length}: ${currentItem.title}`}
+                className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden shadow-xl border border-soft-gray/35 bg-warm-white cursor-zoom-in group"
+            >
+                {/* Fluid Horizontal Sliding Track */}
+                <div
+                    className="flex h-full w-full transition-transform duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
+                    style={{ transform: `translateX(-${safeIdx * 100}%)` }}
+                >
+                    {items.map((item, idx) => (
+                        <div key={item.id} className="relative h-full w-full shrink-0 overflow-hidden">
+                            <img
+                                src={item.imageUrl}
+                                alt={item.title}
+                                referrerPolicy="no-referrer"
+                                className={`h-full w-full object-cover transition-transform duration-[4200ms] ease-out will-change-transform ${
+                                    idx === safeIdx ? 'scale-[1.06]' : 'scale-100'
+                                }`}
+                            />
+                        </div>
+                    ))}
+                </div>
+
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-3.5 pt-10 flex items-end justify-between gap-2">
+                    <p className="text-white font-cormorant italic text-sm sm:text-base leading-snug text-left line-clamp-2 transition-opacity duration-500">
+                        {currentItem.imageCaption?.replace(/\n/g, ' ') || currentItem.title}
+                    </p>
+                    <span className="text-[10px] font-karla text-white/85 bg-black/35 px-2 py-0.5 rounded-full shrink-0">
+                        {safeIdx + 1}/{items.length}
+                    </span>
+                </div>
+
+                {items.length > 1 && (
+                    <>
+                        <button
+                            type="button"
+                            onClick={goPrev}
+                            aria-label="Foto anterior"
+                            className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/35 hover:bg-black/55 text-white flex items-center justify-center backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                        >
+                            <ChevronLeft size={16} />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={goNext}
+                            aria-label="Próxima foto"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/35 hover:bg-black/55 text-white flex items-center justify-center backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                        >
+                            <ChevronRight size={16} />
+                        </button>
+                    </>
+                )}
+            </div>
+
+            {items.length > 1 && (
+                <div className="flex items-center justify-center gap-1.5" role="tablist" aria-label="Selecionar foto">
+                    {items.map((item, idx) => (
+                        <button
+                            key={item.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={idx === safeIdx}
+                            aria-label={`Foto ${idx + 1}: ${item.title}`}
+                            onClick={() => setCurrentIdx(idx)}
+                            className={`h-1.5 rounded-full transition-all duration-500 ${
+                                idx === safeIdx ? 'w-6 bg-plum' : 'w-1.5 bg-purple/35 hover:bg-purple/60'
+                            }`}
+                        />
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+};
+
 const introLines = [
     "Antes de ler cada memória, eu queria que você soubesse que",
     "cada detalhe aqui foi guardado com todo o cuidado do mundo.",
@@ -210,6 +346,11 @@ const PublicStory: React.FC<PublicStoryProps> = ({
 
     const daysTogether = useMemo(() => getDaysTogether(config.startDate), [config.startDate]);
     const imagePosts = useMemo(() => posts.filter(p => p.type === 'image' && p.imageUrl), [posts]);
+    const minimalCarouselPosts = useMemo(
+        () => imagePosts.filter(p => p.id !== 'tempo-de-espera' && !p.imageUrl?.includes('8Lx35J7')),
+        [imagePosts]
+    );
+    const activeLightboxList = config.minimalMode ? minimalCarouselPosts : imagePosts;
 
     const activeIndex = useMemo(
         () => Math.max(0, posts.findIndex(p => p.id === activePostId)),
@@ -315,15 +456,15 @@ const PublicStory: React.FC<PublicStoryProps> = ({
                 return;
             }
 
-            if (lightboxPostId && imagePosts.length > 0) {
-                const idx = imagePosts.findIndex(p => p.id === lightboxPostId);
+            if (lightboxPostId && activeLightboxList.length > 0) {
+                const idx = activeLightboxList.findIndex(p => p.id === lightboxPostId);
                 if (e.key === 'ArrowRight') {
-                    const next = imagePosts[(idx + 1) % imagePosts.length];
+                    const next = activeLightboxList[(idx + 1) % activeLightboxList.length];
                     setLightboxPostId(next.id);
                     return;
                 }
                 if (e.key === 'ArrowLeft') {
-                    const prev = imagePosts[(idx - 1 + imagePosts.length) % imagePosts.length];
+                    const prev = activeLightboxList[(idx - 1 + activeLightboxList.length) % activeLightboxList.length];
                     setLightboxPostId(prev.id);
                     return;
                 }
@@ -344,7 +485,7 @@ const PublicStory: React.FC<PublicStoryProps> = ({
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [lightboxPostId, imagePosts, hasStarted, drawerOpen, activeIndex, posts, scrollToChapter]);
+    }, [lightboxPostId, activeLightboxList, hasStarted, drawerOpen, activeIndex, posts, scrollToChapter]);
 
     useEffect(() => {
         if (keystrokes === 'love') {
@@ -364,17 +505,82 @@ const PublicStory: React.FC<PublicStoryProps> = ({
         return 'bg-rose/35';
     }, [activeIndex, posts.length]);
 
+    const lightboxModal = lightboxPost ? (
+        <div
+            className="fixed inset-0 z-[300] bg-black/88 backdrop-blur-sm flex items-center justify-center p-4 sm:p-8"
+            onClick={() => setLightboxPostId(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={lightboxPost.title}
+        >
+            <button
+                onClick={() => setLightboxPostId(null)}
+                className="absolute top-5 right-5 p-2.5 rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors"
+                aria-label="Fechar visualização"
+            >
+                <X size={20} />
+            </button>
+
+            {activeLightboxList.length > 1 && (
+                <>
+                    <button
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            const idx = activeLightboxList.findIndex(p => p.id === lightboxPost.id);
+                            setLightboxPostId(activeLightboxList[(idx - 1 + activeLightboxList.length) % activeLightboxList.length].id);
+                        }}
+                        className="absolute left-4 sm:left-8 p-3 rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors"
+                        aria-label="Foto anterior"
+                    >
+                        <ChevronLeft size={22} />
+                    </button>
+                    <button
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            const idx = activeLightboxList.findIndex(p => p.id === lightboxPost.id);
+                            setLightboxPostId(activeLightboxList[(idx + 1) % activeLightboxList.length].id);
+                        }}
+                        className="absolute right-4 sm:right-8 p-3 rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors"
+                        aria-label="Próxima foto"
+                    >
+                        <ChevronRight size={22} />
+                    </button>
+                </>
+            )}
+
+            <div
+                className="max-w-4xl w-full flex flex-col items-center gap-4"
+                onClick={(e) => e.stopPropagation()}
+            >
+                <img
+                    src={lightboxPost.imageUrl}
+                    alt={lightboxPost.title}
+                    referrerPolicy="no-referrer"
+                    className="max-h-[76vh] w-auto rounded-2xl shadow-2xl object-contain"
+                />
+                <div className="text-center text-white space-y-1">
+                    <p className="font-cormorant italic text-2xl">{lightboxPost.title}</p>
+                    {lightboxPost.imageCaption && (
+                        <p className="font-karla text-xs sm:text-sm text-white/75 whitespace-pre-line">
+                            {lightboxPost.imageCaption}
+                        </p>
+                    )}
+                </div>
+            </div>
+        </div>
+    ) : null;
+
     if (config.minimalMode) {
         return (
-            <div className="relative min-h-screen bg-cream text-text-dark flex flex-col items-center justify-center px-6 py-12 overflow-hidden">
+            <div className="relative min-h-screen bg-cream text-text-dark flex flex-col items-center justify-center px-6 py-8 overflow-hidden">
                 <div className="fixed inset-0 pointer-events-none z-40 grain-bg opacity-45" aria-hidden="true" />
                 <div
                     aria-hidden="true"
                     className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] rounded-full bg-lilac/25 blur-[140px] pointer-events-none"
                 />
 
-                <main className="relative z-10 w-full max-w-xl text-center space-y-10 animate-fadeInUp">
-                    <div className="space-y-4">
+                <main className="relative z-10 w-full max-w-xl text-center space-y-6 animate-fadeInUp">
+                    <div className="space-y-3">
                         <h1 className="text-[11px] sm:text-xs font-karla uppercase tracking-[0.26em] text-text-soft/85">
                             {config.minimalEyebrow || 'para Rosangela Cristina Vitor Nunes'}
                         </h1>
@@ -386,7 +592,15 @@ const PublicStory: React.FC<PublicStoryProps> = ({
                         </p>
                     </div>
 
-                    <div className="w-12 h-px bg-purple/45 mx-auto" aria-hidden="true" />
+                    {minimalCarouselPosts.length > 0 ? (
+                        <MinimalCarousel
+                            items={minimalCarouselPosts}
+                            paused={Boolean(lightboxPostId)}
+                            onOpenLightbox={(postId) => setLightboxPostId(postId)}
+                        />
+                    ) : (
+                        <div className="w-12 h-px bg-purple/45 mx-auto" aria-hidden="true" />
+                    )}
 
                     <MusicPlayer
                         title={config.musicTitle}
@@ -398,6 +612,7 @@ const PublicStory: React.FC<PublicStoryProps> = ({
                         inline={true}
                     />
                 </main>
+                {lightboxModal}
             </div>
         );
     }
@@ -965,70 +1180,7 @@ const PublicStory: React.FC<PublicStoryProps> = ({
             )}
 
             {/* Image Lightbox Modal */}
-            {lightboxPost && (
-                <div
-                    className="fixed inset-0 z-[300] bg-black/88 backdrop-blur-sm flex items-center justify-center p-4 sm:p-8"
-                    onClick={() => setLightboxPostId(null)}
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label={lightboxPost.title}
-                >
-                    <button
-                        onClick={() => setLightboxPostId(null)}
-                        className="absolute top-5 right-5 p-2.5 rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors"
-                        aria-label="Fechar visualização"
-                    >
-                        <X size={20} />
-                    </button>
-
-                    {imagePosts.length > 1 && (
-                        <>
-                            <button
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    const idx = imagePosts.findIndex(p => p.id === lightboxPost.id);
-                                    setLightboxPostId(imagePosts[(idx - 1 + imagePosts.length) % imagePosts.length].id);
-                                }}
-                                className="absolute left-4 sm:left-8 p-3 rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors"
-                                aria-label="Foto anterior"
-                            >
-                                <ChevronLeft size={22} />
-                            </button>
-                            <button
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    const idx = imagePosts.findIndex(p => p.id === lightboxPost.id);
-                                    setLightboxPostId(imagePosts[(idx + 1) % imagePosts.length].id);
-                                }}
-                                className="absolute right-4 sm:right-8 p-3 rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors"
-                                aria-label="Próxima foto"
-                            >
-                                <ChevronRight size={22} />
-                            </button>
-                        </>
-                    )}
-
-                    <div
-                        className="max-w-4xl w-full flex flex-col items-center gap-4"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <img
-                            src={lightboxPost.imageUrl}
-                            alt={lightboxPost.title}
-                            referrerPolicy="no-referrer"
-                            className="max-h-[76vh] w-auto rounded-2xl shadow-2xl object-contain"
-                        />
-                        <div className="text-center text-white space-y-1">
-                            <p className="font-cormorant italic text-2xl">{lightboxPost.title}</p>
-                            {lightboxPost.imageCaption && (
-                                <p className="font-karla text-xs sm:text-sm text-white/75 whitespace-pre-line">
-                                    {lightboxPost.imageCaption}
-                                </p>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            )}
+            {lightboxModal}
         </div>
     );
 };

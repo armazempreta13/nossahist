@@ -42,6 +42,8 @@ export interface SiteConfig {
   minimalEyebrow?: string;
   minimalMessage?: string;
   minimalSubmessage?: string;
+  minimalImageUrl?: string;
+  minimalImageCaption?: string;
   seoTitle?: string;
   seoDescription?: string;
 }

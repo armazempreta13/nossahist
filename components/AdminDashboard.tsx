@@ -827,6 +827,32 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                                 className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl"
                                             />
                                         </div>
+                                        <div className="space-y-2 md:col-span-2">
+                                            <label className="text-xs font-semibold text-text-soft uppercase">Foto da Página Minimalista (URL)</label>
+                                            <input
+                                                value={config.minimalImageUrl || ''}
+                                                onChange={e => updateConfigField('minimalImageUrl', e.target.value)}
+                                                placeholder="https://..."
+                                                className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl text-sm"
+                                            />
+                                            <div className="flex flex-wrap gap-2 pt-1">
+                                                {posts.filter(p => p.type === 'image' && p.imageUrl).map(p => (
+                                                    <button
+                                                        key={p.id}
+                                                        type="button"
+                                                        onClick={() => updateConfigField('minimalImageUrl', p.imageUrl || '')}
+                                                        className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs transition-colors ${
+                                                            config.minimalImageUrl === p.imageUrl
+                                                                ? 'border-plum bg-lilac/30 text-plum font-semibold'
+                                                                : 'border-soft-gray/40 bg-cream/60 text-text-soft hover:border-purple/40'
+                                                        }`}
+                                                    >
+                                                        <img src={p.imageUrl} alt={p.title} referrerPolicy="no-referrer" className="w-6 h-6 rounded object-cover" />
+                                                        <span className="truncate max-w-[140px]">{p.title}</span>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
                                         <div className="space-y-1.5 md:col-span-2">
                                             <label className="text-xs font-semibold text-text-soft uppercase">Título da Página (Google / Aba)</label>
                                             <input

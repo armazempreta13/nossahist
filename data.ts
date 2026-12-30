@@ -19,6 +19,8 @@ export const INITIAL_CONFIG: SiteConfig = {
   minimalEyebrow: "para Rosangela Cristina Vitor Nunes",
   minimalMessage: "ainda sinto a sua falta.",
   minimalSubmessage: "e ainda espero você voltar.",
+  minimalImageUrl: "https://i.imgur.com/60eCSMU.png",
+  minimalImageCaption: "",
   seoTitle: "Rosangela Cristina Vitor Nunes — Nossa História",
   seoDescription: "Página dedicada a Rosangela Cristina Vitor Nunes. Ainda sinto a sua falta e ainda espero você voltar. Trilha sonora: Deusa, por Venere Vai Venus.",
 };
