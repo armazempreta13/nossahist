@@ -172,37 +172,51 @@ const StoryImage: React.FC<{
     );
 };
 
-// Sleek Auto-Playing Fluid Photo Carousel for Minimal Mode
+// Seamless Auto-Playing Fluid Photo Carousel for Minimal Mode (no backward rewind)
 const MinimalCarousel: React.FC<{
     items: Post[];
     paused: boolean;
     onOpenLightbox: (postId: string) => void;
 }> = ({ items, paused, onOpenLightbox }) => {
     const [currentIdx, setCurrentIdx] = useState(0);
+    const [prevIdx, setPrevIdx] = useState<number | null>(null);
+    const [direction, setDirection] = useState<1 | -1>(1);
     const [isHovered, setIsHovered] = useState(false);
     const touchStartX = useRef<number | null>(null);
 
     const safeIdx = items.length > 0 ? currentIdx % items.length : 0;
     const currentItem = items[safeIdx];
 
+    const goToIndex = useCallback(
+        (nextIndex: number, dir: 1 | -1 = 1) => {
+            if (items.length <= 1) return;
+            const normalized = ((nextIndex % items.length) + items.length) % items.length;
+            if (normalized === safeIdx) return;
+            setDirection(dir);
+            setPrevIdx(safeIdx);
+            setCurrentIdx(normalized);
+        },
+        [items.length, safeIdx]
+    );
+
     useEffect(() => {
         if (items.length <= 1 || paused || isHovered) return;
         const timer = setInterval(() => {
-            setCurrentIdx(prev => (prev + 1) % items.length);
+            goToIndex(safeIdx + 1, 1);
         }, 4200);
         return () => clearInterval(timer);
-    }, [items.length, paused, isHovered]);
+    }, [items.length, paused, isHovered, safeIdx, goToIndex]);
 
     if (!items.length || !currentItem) return null;
 
     const goPrev = (e?: React.MouseEvent) => {
         e?.stopPropagation();
-        setCurrentIdx(prev => (prev - 1 + items.length) % items.length);
+        goToIndex(safeIdx - 1, -1);
     };
 
     const goNext = (e?: React.MouseEvent) => {
         e?.stopPropagation();
-        setCurrentIdx(prev => (prev + 1) % items.length);
+        goToIndex(safeIdx + 1, 1);
     };
 
     return (
@@ -237,27 +251,41 @@ const MinimalCarousel: React.FC<{
                 aria-label={`Ver foto ${safeIdx + 1} de ${items.length}: ${currentItem.title}`}
                 className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden shadow-xl border border-soft-gray/35 bg-warm-white cursor-zoom-in group"
             >
-                {/* Fluid Horizontal Sliding Track */}
-                <div
-                    className="flex h-full w-full transition-transform duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
-                    style={{ transform: `translateX(-${safeIdx * 100}%)` }}
-                >
-                    {items.map((item, idx) => (
-                        <div key={item.id} className="relative h-full w-full shrink-0 overflow-hidden">
+                {items.map((item, idx) => {
+                    const isActive = idx === safeIdx;
+                    const isLeaving = idx === prevIdx && idx !== safeIdx;
+                    const translateClass = isActive
+                        ? 'translate-x-0 opacity-100 scale-100 z-10'
+                        : isLeaving
+                            ? direction === 1
+                                ? '-translate-x-6 opacity-0 scale-[1.03] z-0'
+                                : 'translate-x-6 opacity-0 scale-[1.03] z-0'
+                            : direction === 1
+                                ? 'translate-x-6 opacity-0 scale-105 pointer-events-none z-0'
+                                : '-translate-x-6 opacity-0 scale-105 pointer-events-none z-0';
+
+                    return (
+                        <div
+                            key={item.id}
+                            className={`absolute inset-0 transition-all duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${translateClass}`}
+                        >
                             <img
                                 src={item.imageUrl}
                                 alt={item.title}
                                 referrerPolicy="no-referrer"
-                                className={`h-full w-full object-cover transition-transform duration-[4200ms] ease-out will-change-transform ${
-                                    idx === safeIdx ? 'scale-[1.06]' : 'scale-100'
+                                className={`h-full w-full object-cover transition-transform duration-[4800ms] ease-out will-change-transform ${
+                                    isActive ? 'scale-[1.07]' : 'scale-100'
                                 }`}
                             />
                         </div>
-                    ))}
-                </div>
+                    );
+                })}
 
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-3.5 pt-10 flex items-end justify-between gap-2">
-                    <p className="text-white font-cormorant italic text-sm sm:text-base leading-snug text-left line-clamp-2 transition-opacity duration-500">
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-3.5 pt-10 flex items-end justify-between gap-2">
+                    <p
+                        key={currentItem.id}
+                        className="text-white font-cormorant italic text-sm sm:text-base leading-snug text-left line-clamp-2 animate-fadeInMessage"
+                    >
                         {currentItem.imageCaption?.replace(/\n/g, ' ') || currentItem.title}
                     </p>
                     <span className="text-[10px] font-karla text-white/85 bg-black/35 px-2 py-0.5 rounded-full shrink-0">
@@ -271,7 +299,7 @@ const MinimalCarousel: React.FC<{
                             type="button"
                             onClick={goPrev}
                             aria-label="Foto anterior"
-                            className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/35 hover:bg-black/55 text-white flex items-center justify-center backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                            className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/35 hover:bg-black/55 text-white flex items-center justify-center backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-opacity duration-300"
                         >
                             <ChevronLeft size={16} />
                         </button>
@@ -279,7 +307,7 @@ const MinimalCarousel: React.FC<{
                             type="button"
                             onClick={goNext}
                             aria-label="Próxima foto"
-                            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/35 hover:bg-black/55 text-white flex items-center justify-center backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/35 hover:bg-black/55 text-white flex items-center justify-center backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-opacity duration-300"
                         >
                             <ChevronRight size={16} />
                         </button>
@@ -296,7 +324,7 @@ const MinimalCarousel: React.FC<{
                             role="tab"
                             aria-selected={idx === safeIdx}
                             aria-label={`Foto ${idx + 1}: ${item.title}`}
-                            onClick={() => setCurrentIdx(idx)}
+                            onClick={() => goToIndex(idx, idx >= safeIdx ? 1 : -1)}
                             className={`h-1.5 rounded-full transition-all duration-500 ${
                                 idx === safeIdx ? 'w-6 bg-plum' : 'w-1.5 bg-purple/35 hover:bg-purple/60'
                             }`}
@@ -581,12 +609,9 @@ const PublicStory: React.FC<PublicStoryProps> = ({
 
                 <main className="relative z-10 w-full max-w-xl text-center space-y-6 animate-fadeInUp">
                     <div className="space-y-3">
-                        <h1 className="text-[11px] sm:text-xs font-karla uppercase tracking-[0.26em] text-text-soft/85">
-                            {config.minimalEyebrow || 'para Rosangela Cristina Vitor Nunes'}
-                        </h1>
-                        <p className="text-3xl sm:text-5xl font-cormorant italic font-light text-text-dark leading-snug">
+                        <h1 className="text-3xl sm:text-5xl font-cormorant italic font-light text-text-dark leading-snug">
                             {config.minimalMessage || 'ainda sinto a sua falta.'}
-                        </p>
+                        </h1>
                         <p className="text-xl sm:text-2xl font-cormorant italic font-light text-text-soft leading-relaxed">
                             {config.minimalSubmessage || 'e ainda espero você voltar.'}
                         </p>
@@ -608,7 +633,7 @@ const PublicStory: React.FC<PublicStoryProps> = ({
                         lyric={config.musicLyric}
                         soundcloudUrl={config.soundcloudUrl}
                         youtubeUrl={config.youtubeUrl}
-                        shouldPlay={false}
+                        shouldPlay={true}
                         inline={true}
                     />
                 </main>

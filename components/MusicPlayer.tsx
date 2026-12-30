@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { Play, Pause, Volume2, VolumeX, Minimize2, Maximize2, ExternalLink, Repeat } from 'lucide-react';
+import { Play, Pause, Volume2, VolumeX, Minimize2, Maximize2, Repeat } from 'lucide-react';
 
 interface MusicPlayerProps {
     title: string;
@@ -118,7 +118,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                 width: '200',
                 height: '113',
                 playerVars: {
-                    autoplay: 0,
+                    autoplay: shouldPlay ? 1 : 0,
                     controls: 0,
                     disablekb: 1,
                     fs: 0,
@@ -139,6 +139,14 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                         event.target.setVolume(m ? 0 : v);
                         const durSec = event.target.getDuration?.() || 0;
                         if (durSec > 0) setDuration(durSec * 1000);
+                        if (shouldPlay && !hasAutoStarted.current) {
+                            hasAutoStarted.current = true;
+                            try {
+                                event.target.playVideo?.();
+                            } catch {
+                                // fallback gesture listener handles strict autoplay browsers
+                            }
+                        }
                     },
                     onStateChange: (event: any) => {
                         if (cancelled || !window.YT?.PlayerState) return;
@@ -349,22 +357,45 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
         return () => clearProgress();
     }, [useYouTube, soundcloudUrl, initSoundCloudWidget, clearProgress]);
 
-    // Auto-start only when explicitly requested after user action
+    // Auto-start + fallback first-gesture autoplay unlock if browser blocks unmuted autoplay
     useEffect(() => {
-        if (!shouldPlay || !widgetReady || hasAutoStarted.current) return;
-        hasAutoStarted.current = true;
-        isFinished.current = false;
+        if (!shouldPlay || !widgetReady) return;
 
-        if (useYouTube && ytPlayerRef.current) {
-            try {
-                ytPlayerRef.current.playVideo?.();
-            } catch {
-                // ignore
+        if (!hasAutoStarted.current) {
+            hasAutoStarted.current = true;
+            isFinished.current = false;
+
+            if (useYouTube && ytPlayerRef.current) {
+                try {
+                    ytPlayerRef.current.playVideo?.();
+                } catch {
+                    // ignore
+                }
+            } else if (scWidgetRef.current) {
+                scWidgetRef.current.play();
             }
-        } else if (scWidgetRef.current) {
-            scWidgetRef.current.play();
         }
-    }, [shouldPlay, widgetReady, useYouTube]);
+
+        if (isPlaying) return;
+
+        const unlockOnGesture = () => {
+            if (useYouTube && ytPlayerRef.current?.playVideo) {
+                const state = ytPlayerRef.current.getPlayerState?.();
+                if (state !== window.YT?.PlayerState?.PLAYING) {
+                    ytPlayerRef.current.playVideo();
+                }
+            } else if (scWidgetRef.current?.play) {
+                scWidgetRef.current.play();
+            }
+        };
+
+        window.addEventListener('pointerdown', unlockOnGesture, { once: true, passive: true });
+        window.addEventListener('keydown', unlockOnGesture, { once: true, passive: true });
+        return () => {
+            window.removeEventListener('pointerdown', unlockOnGesture);
+            window.removeEventListener('keydown', unlockOnGesture);
+        };
+    }, [shouldPlay, widgetReady, useYouTube, isPlaying]);
 
     // Sync volume
     useEffect(() => {
@@ -629,18 +660,8 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                             </div>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 pt-0.5">
-                            <div className="font-cormorant text-xs italic text-text-soft truncate">
-                                {lyric?.replace(/"/g, '') || ''}
-                            </div>
-                            <a
-                                href={externalHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-[10px] font-karla text-plum hover:underline shrink-0"
-                            >
-                                {loadError ? 'Abrir no YouTube' : 'YouTube'} <ExternalLink size={10} />
-                            </a>
+                        <div className="font-cormorant text-xs italic text-text-soft text-center leading-relaxed px-2 truncate">
+                            {loadError ? 'Não foi possível carregar o áudio neste navegador.' : (lyric?.replace(/"/g, '') || '')}
                         </div>
                     </div>
                 )}
