@@ -4,8 +4,19 @@ import AdminDashboard from './components/AdminDashboard';
 import { INITIAL_POSTS, INITIAL_CONFIG } from './data';
 import { Post, SiteConfig } from './types';
 
+const isAdminLocation = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname.replace(/\/+$/, '');
+  const params = new URLSearchParams(window.location.search);
+  return (
+    window.location.hash === '#admin' ||
+    path === '/admin' ||
+    params.has('admin')
+  );
+};
+
 function App() {
-  const [isAdmin, setIsAdmin] = useState(() => window.location.hash === '#admin');
+  const [isAdmin, setIsAdmin] = useState(isAdminLocation);
   const [previewChapterId, setPreviewChapterId] = useState<string | null>(null);
   const [posts, setPosts] = useState<Post[]>(INITIAL_POSTS);
   const [config, setConfig] = useState<SiteConfig>(INITIAL_CONFIG);
@@ -70,11 +81,13 @@ function App() {
   }, [config.seoTitle, config.seoDescription]);
 
   useEffect(() => {
-    const onHashChange = () => {
-      setIsAdmin(window.location.hash === '#admin');
+    const syncRoute = () => setIsAdmin(isAdminLocation());
+    window.addEventListener('hashchange', syncRoute);
+    window.addEventListener('popstate', syncRoute);
+    return () => {
+      window.removeEventListener('hashchange', syncRoute);
+      window.removeEventListener('popstate', syncRoute);
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
   const handleUpdatePosts = (newPosts: Post[]) => {
@@ -105,8 +118,8 @@ function App() {
         onExit={(chapterId) => {
           setPreviewChapterId(chapterId ?? null);
           setIsAdmin(false);
-          if (window.location.hash === '#admin') {
-            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          if (isAdminLocation()) {
+            window.history.replaceState(null, '', '/');
           }
         }}
       />

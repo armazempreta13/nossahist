@@ -199,14 +199,11 @@ html.dark-candle {
 
 .carousel-progress-bar {
   transform-origin: left center;
-  animation: carouselProgressBar 4.2s linear forwards;
+  animation: carouselProgressBar 3.8s linear forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  .animate-blob, .animate-float, .animate-float-slow, .animate-sway, .petal {
+    animation: none !important;
   }
 }

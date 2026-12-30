@@ -203,12 +203,12 @@ const MinimalCarousel: React.FC<{
     );
 
     useEffect(() => {
-        if (items.length <= 1 || paused || isHovered) return;
+        if (items.length <= 1 || paused) return;
         const timer = setInterval(() => {
             goToIndex(safeIdx + 1, 1);
-        }, 4200);
+        }, 3800);
         return () => clearInterval(timer);
-    }, [items.length, paused, isHovered, safeIdx, goToIndex]);
+    }, [items.length, paused, safeIdx, goToIndex]);
 
     if (!items.length || !currentItem) return null;
 
@@ -304,7 +304,7 @@ const MinimalCarousel: React.FC<{
                 </div>
 
                 {/* Animated slide timer bar */}
-                {items.length > 1 && !paused && !isHovered && (
+                {items.length > 1 && !paused && (
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] z-30 bg-white/15">
                         <div
                             key={`prog-${transitionTick}`}
@@ -657,6 +657,15 @@ const PublicStory: React.FC<PublicStoryProps> = ({
                         inline={true}
                     />
                 </main>
+                <button
+                    type="button"
+                    onClick={onAdminClick}
+                    aria-label="Abrir painel admin"
+                    title="Painel Admin (/admin ou digite 'love')"
+                    className="fixed bottom-3 left-3 z-30 p-2 rounded-full text-text-soft/25 hover:text-plum hover:bg-warm-white/80 transition-all"
+                >
+                    <Lock size={13} />
+                </button>
                 {lightboxModal}
             </div>
         );

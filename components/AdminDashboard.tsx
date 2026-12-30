@@ -57,10 +57,38 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const [toast, setToast] = useState<string | null>(null);
 
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const imageUploadRef = useRef<HTMLInputElement>(null);
 
     const showToast = (message: string) => {
         setToast(message);
         setTimeout(() => setToast(prev => (prev === message ? null : prev)), 3000);
+    };
+
+    const handleLocalImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !editingPost) return;
+
+        const reader = new FileReader();
+        reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+                const maxDim = 1200;
+                const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(img.width * scale);
+                canvas.height = Math.round(img.height * scale);
+                const ctx = canvas.getContext('2d');
+                if (ctx) {
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                    setEditingPost(prev => (prev ? { ...prev, imageUrl: dataUrl } : prev));
+                    showToast('Foto carregada! Clique em "Salvar capítulo" para aplicar.');
+                }
+            };
+            img.src = String(reader.result);
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
     };
 
     const filteredPosts = useMemo(() => {
@@ -118,16 +146,18 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
         showToast('Ordem atualizada.');
     };
 
-    const handleCreatePost = () => {
+    const handleCreatePost = (defaultType: PostType = 'text') => {
         const newPost: Post = {
             id: `post-${Date.now()}`,
-            type: 'text',
-            emoji: '✨',
-            title: 'novo momento',
+            type: defaultType,
+            emoji: defaultType === 'image' ? '📸' : '✨',
+            title: defaultType === 'image' ? 'nova foto nossa' : 'novo momento',
             dateLabel: `Capítulo ${posts.length + 1}`,
             location: '',
             quote: '"uma nova memória guardada para sempre."',
-            content: ['Escreva aqui os detalhes desse momento especial...'],
+            content: defaultType === 'image' ? [] : ['Escreva aqui os detalhes desse momento especial...'],
+            imageUrl: defaultType === 'image' ? '' : undefined,
+            imageCaption: defaultType === 'image' ? '' : undefined,
             chatMessages: [],
         };
         setEditingPost(newPost);
@@ -354,12 +384,28 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
                                             <div className="md:col-span-2 space-y-3">
                                                 <div className="space-y-1.5">
-                                                    <label className="text-xs font-semibold text-text-soft uppercase">
-                                                        URL da Imagem
-                                                    </label>
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <label className="text-xs font-semibold text-text-soft uppercase">
+                                                            URL da Imagem ou Upload
+                                                        </label>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => imageUploadRef.current?.click()}
+                                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-lilac/35 hover:bg-lilac/60 text-plum text-xs font-medium transition-colors"
+                                                        >
+                                                            <Upload size={12} /> Enviar foto do PC/celular
+                                                        </button>
+                                                        <input
+                                                            ref={imageUploadRef}
+                                                            type="file"
+                                                            accept="image/*"
+                                                            onChange={handleLocalImageUpload}
+                                                            className="hidden"
+                                                        />
+                                                    </div>
                                                     <input
                                                         type="text"
-                                                        placeholder="https://..."
+                                                        placeholder="https://... ou envie uma foto acima"
                                                         value={editingPost.imageUrl || ''}
                                                         onChange={(e) => setEditingPost({ ...editingPost, imageUrl: e.target.value })}
                                                         className="w-full p-2.5 bg-warm-white border border-soft-gray/45 rounded-lg text-sm"
@@ -535,12 +581,20 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     </h2>
                                     <p className="text-xs text-text-soft">Reordene, edite ou adicione novas memórias.</p>
                                 </div>
-                                <button
-                                    onClick={handleCreatePost}
-                                    className="inline-flex items-center justify-center gap-2 bg-text-dark text-cream px-5 py-2.5 rounded-xl hover:opacity-90 transition-opacity shadow-sm text-sm"
-                                >
-                                    <Plus size={17} /> Novo momento
-                                </button>
+                                <div className="flex flex-wrap gap-2">
+                                    <button
+                                        onClick={() => handleCreatePost('image')}
+                                        className="inline-flex items-center justify-center gap-2 bg-plum text-white px-4 py-2.5 rounded-xl hover:opacity-90 transition-opacity shadow-sm text-sm"
+                                    >
+                                        <ImageIcon size={16} /> Nova foto no carrossel
+                                    </button>
+                                    <button
+                                        onClick={() => handleCreatePost('text')}
+                                        className="inline-flex items-center justify-center gap-2 bg-text-dark text-cream px-4 py-2.5 rounded-xl hover:opacity-90 transition-opacity shadow-sm text-sm"
+                                    >
+                                        <Plus size={17} /> Novo momento
+                                    </button>
+                                </div>
                             </div>
 
                             {/* Search & Filter */}
