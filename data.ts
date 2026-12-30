@@ -16,8 +16,11 @@ export const INITIAL_CONFIG: SiteConfig = {
   proposalAcceptedMessage: "Agora essa história não tem mais ponto final — só capítulos novos ao seu lado.",
   defaultDarkMode: false,
   minimalMode: true,
+  minimalEyebrow: "para Rosangela Cristina Vitor Nunes",
   minimalMessage: "ainda sinto a sua falta.",
   minimalSubmessage: "e ainda espero você voltar.",
+  seoTitle: "Rosangela Cristina Vitor Nunes — Nossa História",
+  seoDescription: "Página dedicada a Rosangela Cristina Vitor Nunes. Ainda sinto a sua falta e ainda espero você voltar. Trilha sonora: Deusa, por Venere Vai Venus.",
 };
 
 export const INITIAL_POSTS: Post[] = [

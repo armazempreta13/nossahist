@@ -375,9 +375,12 @@ const PublicStory: React.FC<PublicStoryProps> = ({
 
                 <main className="relative z-10 w-full max-w-xl text-center space-y-10 animate-fadeInUp">
                     <div className="space-y-4">
-                        <h1 className="text-3xl sm:text-5xl font-cormorant italic font-light text-text-dark leading-snug">
-                            {config.minimalMessage || 'ainda sinto a sua falta.'}
+                        <h1 className="text-[11px] sm:text-xs font-karla uppercase tracking-[0.26em] text-text-soft/85">
+                            {config.minimalEyebrow || 'para Rosangela Cristina Vitor Nunes'}
                         </h1>
+                        <p className="text-3xl sm:text-5xl font-cormorant italic font-light text-text-dark leading-snug">
+                            {config.minimalMessage || 'ainda sinto a sua falta.'}
+                        </p>
                         <p className="text-xl sm:text-2xl font-cormorant italic font-light text-text-soft leading-relaxed">
                             {config.minimalSubmessage || 'e ainda espero você voltar.'}
                         </p>

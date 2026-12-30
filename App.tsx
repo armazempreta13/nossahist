@@ -58,6 +58,18 @@ function App() {
   }, [isDarkMode]);
 
   useEffect(() => {
+    if (config.seoTitle) {
+      document.title = config.seoTitle;
+    }
+    if (config.seoDescription) {
+      const metaDesc = document.querySelector('meta[name="description"]');
+      if (metaDesc) {
+        metaDesc.setAttribute('content', config.seoDescription);
+      }
+    }
+  }, [config.seoTitle, config.seoDescription]);
+
+  useEffect(() => {
     const onHashChange = () => {
       setIsAdmin(window.location.hash === '#admin');
     };

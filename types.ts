@@ -39,6 +39,9 @@ export interface SiteConfig {
   proposalAcceptedMessage: string;
   defaultDarkMode?: boolean;
   minimalMode?: boolean;
+  minimalEyebrow?: string;
   minimalMessage?: string;
   minimalSubmessage?: string;
+  seoTitle?: string;
+  seoDescription?: string;
 }

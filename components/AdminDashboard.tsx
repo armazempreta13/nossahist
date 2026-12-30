@@ -803,6 +803,14 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                         </button>
                                     </div>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div className="space-y-1.5 md:col-span-2">
+                                            <label className="text-xs font-semibold text-text-soft uppercase">Dedicação / Nome (SEO)</label>
+                                            <input
+                                                value={config.minimalEyebrow || ''}
+                                                onChange={e => updateConfigField('minimalEyebrow', e.target.value)}
+                                                className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl"
+                                            />
+                                        </div>
                                         <div className="space-y-1.5">
                                             <label className="text-xs font-semibold text-text-soft uppercase">Mensagem Principal</label>
                                             <input
@@ -817,6 +825,22 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                                 value={config.minimalSubmessage || ''}
                                                 onChange={e => updateConfigField('minimalSubmessage', e.target.value)}
                                                 className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl"
+                                            />
+                                        </div>
+                                        <div className="space-y-1.5 md:col-span-2">
+                                            <label className="text-xs font-semibold text-text-soft uppercase">Título da Página (Google / Aba)</label>
+                                            <input
+                                                value={config.seoTitle || ''}
+                                                onChange={e => updateConfigField('seoTitle', e.target.value)}
+                                                className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl"
+                                            />
+                                        </div>
+                                        <div className="space-y-1.5 md:col-span-2">
+                                            <label className="text-xs font-semibold text-text-soft uppercase">Descrição Meta (SEO)</label>
+                                            <textarea
+                                                value={config.seoDescription || ''}
+                                                onChange={e => updateConfigField('seoDescription', e.target.value)}
+                                                className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl h-20"
                                             />
                                         </div>
                                     </div>
