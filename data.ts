@@ -1,5 +1,55 @@
 import { Post, SiteConfig } from './types';
 
+export const DEUSA_SYNCED_LRC = `[00:01.57] Você é uma Deusa
+[00:05.83] Você é minha musa
+[00:09.48] Nada disso importa
+[00:13.93] As flores que eu dei estão mortas
+[00:17.67] Nada é tão fácil
+[00:21.61] Eu 'tô do seu lado, bem
+[00:25.27] Mesmo se eu quiser que seja
+[00:29.13] Mesmo se eu só quiser te beijar, meu bem
+[00:34.86] Me dá seu amor
+[00:38.26] Que eu visto uma fantasia de palhaço
+[00:42.91] Eu me quebro em pedaços
+[00:46.59] 'Pra te ter, por mais uma noite
+[00:50.83] 'Pra não morrer de amor (amor)
+[00:56.22] Por você (Ah, ah, ah, ah, ah)
+[00:59.97] Você é uma Deusa (Ah!)
+[01:03.32] Você é minha musa (Uh)
+[01:07.34] Você me encanta
+[01:10.64] Te toco igual música
+[01:14.83] Nada é de graça
+[01:18.49] Quando o nosso tempo passa, amor
+[01:22.20] Nada é de graça
+[01:25.99] Então para de graça, amor
+[01:32.97] Você é uma Deusa
+[01:36.06] Você que escreve sua vida
+[01:40.04] Vem tirar uma foto
+[01:43.75] Me mostra de canto, meu bem
+[01:47.05] Eu bato na sua cara
+[01:50.63] Você ri e acha graça, amor
+[01:54.97] Me faz de palhaça
+[01:58.59] Te canto aquele refrão
+[02:03.70] Me dá seu amor
+[02:06.95] Que eu visto uma fantasia de palhaço
+[02:11.81] Eu me quebro em pedaços
+[02:15.68] 'Pra te ter, por mais uma noite
+[02:19.97] 'Pra não morrer de amor (amor)
+[02:24.87] Por você (Ah, ah, ah, ah, ah)
+[02:26.88] Eh, eh
+[02:28.33] Você é uma Deusa (Ah!)
+[02:32.21] Você é minha musa (Uh)
+[02:35.94] Você me encanta
+[02:39.61] Te toco igual música
+[02:43.22] Nada é de graça
+[02:46.33] Quando o nosso tempo passa, amor
+[02:50.64] Nada é de graça
+[02:54.65] Então para de graça, amor
+[02:58.20] ♪
+[03:29.51] Você é uma Deusa
+[03:33.27] Você é minha musa
+[03:45.28] ♪`;
+
 export const INITIAL_CONFIG: SiteConfig = {
   coupleName: "Philippe & Cristina",
   subtitle: "cada momento guardado, cada palavra sentida",
@@ -8,6 +58,7 @@ export const INITIAL_CONFIG: SiteConfig = {
   musicTitle: "Deusa",
   musicArtist: "Venere Vai Venus",
   musicLyric: "\"As flores que eu dei estão mortas...\"",
+  syncedLyrics: DEUSA_SYNCED_LRC,
   soundcloudUrl: "",
   youtubeUrl: "https://www.youtube.com/watch?v=xZV0euTYkEQ",
   proposalTitle: "Para sempre?",

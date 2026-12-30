@@ -52,6 +52,7 @@ function App() {
           ...parsed,
           soundcloudUrl: parsed.soundcloudUrl ?? INITIAL_CONFIG.soundcloudUrl,
           youtubeUrl: parsed.youtubeUrl ?? INITIAL_CONFIG.youtubeUrl,
+          syncedLyrics: parsed.syncedLyrics ?? INITIAL_CONFIG.syncedLyrics,
         });
       } catch {
         // fallback to INITIAL_CONFIG

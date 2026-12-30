@@ -6,11 +6,36 @@ interface MusicPlayerProps {
     title: string;
     artist: string;
     lyric: string;
+    syncedLyrics?: string;
     soundcloudUrl?: string;
     youtubeUrl?: string;
     shouldPlay?: boolean;
     inline?: boolean;
 }
+
+interface ParsedLyricLine {
+    timeMs: number;
+    text: string;
+}
+
+const parseLrc = (lrc?: string): ParsedLyricLine[] => {
+    if (!lrc) return [];
+    const lines: ParsedLyricLine[] = [];
+    for (const rawLine of lrc.split('\n')) {
+        const match = rawLine.match(/^\[(\d{2}):(\d{2})(?:\.(\d{2,3}))?\]\s*(.*)$/);
+        if (!match) continue;
+        const min = Number(match[1]);
+        const sec = Number(match[2]);
+        const fracStr = match[3] || '0';
+        const msPart = fracStr.length === 2 ? Number(fracStr) * 10 : Number(fracStr);
+        const timeMs = min * 60000 + sec * 1000 + msPart;
+        const text = match[4].trim();
+        if (text) {
+            lines.push({ timeMs, text });
+        }
+    }
+    return lines.sort((a, b) => a.timeMs - b.timeMs);
+};
 
 declare global {
     interface Window {
@@ -42,6 +67,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
     title,
     artist,
     lyric,
+    syncedLyrics,
     soundcloudUrl,
     youtubeUrl,
     shouldPlay = false,
@@ -49,6 +75,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
 }) => {
     const youtubeId = useMemo(() => extractYouTubeId(youtubeUrl), [youtubeUrl]);
     const useYouTube = Boolean(youtubeId);
+    const parsedLyrics = useMemo(() => parseLrc(syncedLyrics), [syncedLyrics]);
 
     const [isPlaying, setIsPlaying] = useState(false);
     const [isBuffering, setIsBuffering] = useState(false);
@@ -169,7 +196,7 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                                     setPosition(posMs);
                                     setProgress((posMs / durMs) * 100);
                                 }
-                            }, 350);
+                            }, 200);
                         } else if (state === window.YT.PlayerState.PAUSED) {
                             if (isLoopRestarting.current) return;
                             setIsBuffering(false);
@@ -491,6 +518,27 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
         ? `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`
         : null;
 
+    const activeLyricIndex = useMemo(() => {
+        if (parsedLyrics.length === 0) return -1;
+        let active = -1;
+        for (let i = 0; i < parsedLyrics.length; i++) {
+            if (position + 250 >= parsedLyrics[i].timeMs) {
+                active = i;
+            } else {
+                break;
+            }
+        }
+        return active;
+    }, [parsedLyrics, position]);
+
+    const currentLyricText = activeLyricIndex >= 0
+        ? parsedLyrics[activeLyricIndex].text
+        : (lyric?.replace(/"/g, '') || '');
+
+    const nextLyricText = activeLyricIndex >= 0 && activeLyricIndex + 1 < parsedLyrics.length
+        ? parsedLyrics[activeLyricIndex + 1].text
+        : '';
+
     const containerPositionClass = inline
         ? 'relative w-full max-w-[360px] mx-auto z-20'
         : `fixed bottom-4 right-4 z-[200] transition-all duration-700 ${
@@ -660,8 +708,26 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                             </div>
                         </div>
 
-                        <div className="font-cormorant text-xs italic text-text-soft text-center leading-relaxed px-2 truncate">
-                            {loadError ? 'Não foi possível carregar o áudio neste navegador.' : (lyric?.replace(/"/g, '') || '')}
+                        <div className="min-h-[2.4rem] flex flex-col items-center justify-center text-center px-2">
+                            {loadError ? (
+                                <span className="font-cormorant text-xs italic text-text-soft">
+                                    Não foi possível carregar o áudio neste navegador.
+                                </span>
+                            ) : (
+                                <>
+                                    <p
+                                        key={`${activeLyricIndex}-${currentLyricText}`}
+                                        className="font-cormorant text-sm italic text-text-dark leading-snug animate-fadeInMessage"
+                                    >
+                                        {currentLyricText}
+                                    </p>
+                                    {nextLyricText && (
+                                        <p className="font-cormorant text-[11px] italic text-text-soft/60 leading-tight truncate max-w-full mt-0.5">
+                                            {nextLyricText}
+                                        </p>
+                                    )}
+                                </>
+                            )}
                         </div>
                     </div>
                 )}

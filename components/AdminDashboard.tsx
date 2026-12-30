@@ -584,9 +584,9 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <div className="flex flex-wrap gap-2">
                                     <button
                                         onClick={() => handleCreatePost('image')}
-                                        className="inline-flex items-center justify-center gap-2 bg-plum text-white px-4 py-2.5 rounded-xl hover:opacity-90 transition-opacity shadow-sm text-sm"
+                                        className="inline-flex items-center justify-center gap-2 bg-warm-white text-text-dark border border-plum/45 px-4 py-2.5 rounded-xl hover:bg-lilac/30 transition-colors shadow-sm text-sm font-medium"
                                     >
-                                        <ImageIcon size={16} /> Nova foto no carrossel
+                                        <ImageIcon size={16} className="text-plum" /> Nova foto no carrossel
                                     </button>
                                     <button
                                         onClick={() => handleCreatePost('text')}

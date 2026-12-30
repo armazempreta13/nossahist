@@ -31,6 +31,7 @@ export interface SiteConfig {
   musicTitle: string;
   musicArtist: string;
   musicLyric: string;
+  syncedLyrics?: string;
   soundcloudUrl: string;
   youtubeUrl?: string;
   proposalTitle: string;

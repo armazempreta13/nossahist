@@ -252,7 +252,7 @@ const MinimalCarousel: React.FC<{
                     }
                 }}
                 aria-label={`Ver foto ${safeIdx + 1} de ${items.length}: ${currentItem.title}`}
-                className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden shadow-xl border border-soft-gray/35 bg-warm-white cursor-zoom-in group"
+                className="relative h-[300px] sm:h-[340px] w-full rounded-2xl overflow-hidden shadow-xl border border-soft-gray/35 bg-warm-white cursor-zoom-in group"
             >
                 {/* Outgoing slide */}
                 {leavingItem && (
@@ -264,14 +264,21 @@ const MinimalCarousel: React.FC<{
                     >
                         <img
                             src={leavingItem.imageUrl}
+                            alt=""
+                            aria-hidden="true"
+                            referrerPolicy="no-referrer"
+                            className="absolute inset-0 h-full w-full object-cover scale-110 blur-xl opacity-35"
+                        />
+                        <img
+                            src={leavingItem.imageUrl}
                             alt={leavingItem.title}
                             referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover"
+                            className="relative z-10 h-full w-full object-contain"
                         />
                     </div>
                 )}
 
-                {/* Incoming / active slide with Ken Burns drift */}
+                {/* Incoming / active slide with subtle Ken Burns drift (uncropped object-contain) */}
                 <div
                     key={`enter-${currentItem.id}-${transitionTick}`}
                     className={`absolute inset-0 z-10 will-change-transform ${
@@ -284,24 +291,23 @@ const MinimalCarousel: React.FC<{
                 >
                     <img
                         src={currentItem.imageUrl}
+                        alt=""
+                        aria-hidden="true"
+                        referrerPolicy="no-referrer"
+                        className="absolute inset-0 h-full w-full object-cover scale-110 blur-xl opacity-35"
+                    />
+                    <img
+                        src={currentItem.imageUrl}
                         alt={currentItem.title}
                         referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover carousel-ken-burns will-change-transform"
+                        className="relative z-10 h-full w-full object-contain carousel-ken-burns will-change-transform"
                     />
                 </div>
 
-                {/* Caption & Counter */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-3.5 pt-10 flex items-end justify-between gap-2">
-                    <p
-                        key={`cap-${currentItem.id}-${transitionTick}`}
-                        className="text-white font-cormorant italic text-sm sm:text-base leading-snug text-left line-clamp-2 animate-fadeInMessage"
-                    >
-                        {currentItem.imageCaption?.replace(/\n/g, ' ') || currentItem.title}
-                    </p>
-                    <span className="text-[10px] font-karla text-white/85 bg-black/35 px-2 py-0.5 rounded-full shrink-0">
-                        {safeIdx + 1}/{items.length}
-                    </span>
-                </div>
+                {/* Counter pill */}
+                <span className="pointer-events-none absolute top-2.5 right-2.5 z-20 text-[10px] font-karla text-white/90 bg-black/45 px-2 py-0.5 rounded-full backdrop-blur-xs">
+                    {safeIdx + 1}/{items.length}
+                </span>
 
                 {/* Animated slide timer bar */}
                 {items.length > 1 && !paused && (
@@ -334,6 +340,13 @@ const MinimalCarousel: React.FC<{
                     </>
                 )}
             </div>
+
+            <p
+                key={`cap-${currentItem.id}-${transitionTick}`}
+                className="text-text-soft font-cormorant italic text-sm leading-snug text-center line-clamp-2 min-h-[2.25rem] flex items-center justify-center px-2 animate-fadeInMessage"
+            >
+                {currentItem.imageCaption?.replace(/\n/g, ' ') || currentItem.title}
+            </p>
 
             {items.length > 1 && (
                 <div className="flex items-center justify-center gap-1.5" role="tablist" aria-label="Selecionar foto">
@@ -651,6 +664,7 @@ const PublicStory: React.FC<PublicStoryProps> = ({
                         title={config.musicTitle}
                         artist={config.musicArtist}
                         lyric={config.musicLyric}
+                        syncedLyrics={config.syncedLyrics}
                         soundcloudUrl={config.soundcloudUrl}
                         youtubeUrl={config.youtubeUrl}
                         shouldPlay={true}
@@ -691,6 +705,7 @@ const PublicStory: React.FC<PublicStoryProps> = ({
                 title={config.musicTitle}
                 artist={config.musicArtist}
                 lyric={config.musicLyric}
+                syncedLyrics={config.syncedLyrics}
                 soundcloudUrl={config.soundcloudUrl}
                 youtubeUrl={config.youtubeUrl}
                 shouldPlay={hasStarted}
