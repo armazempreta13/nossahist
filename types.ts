@@ -5,6 +5,7 @@ export interface ChatMessage {
   text: string;
   time: string;
   isRight: boolean;
+  senderName?: string;
 }
 
 export interface Post {
@@ -13,21 +14,31 @@ export interface Post {
   emoji: string;
   title: string;
   quote: string;
-  content: string[]; // Array of paragraphs
+  content: string[];
+  dateLabel?: string;
+  location?: string;
   chatMessages?: ChatMessage[];
   imageUrl?: string;
   imageCaption?: string;
-  interludePhrase?: string; // New field for the connecting phrase
-  isVisible?: boolean; // For animation purposes
+  interludePhrase?: string;
 }
 
 export interface SiteConfig {
   coupleName: string;
   subtitle: string;
   avatarLetter: string;
+  startDate: string;
   musicTitle: string;
   musicArtist: string;
   musicLyric: string;
-  mediaUrl: string; // Supports SoundCloud or YouTube
+  soundcloudUrl: string;
+  youtubeUrl?: string;
+  proposalTitle: string;
   proposalText: string;
+  proposalAcceptLabel: string;
+  proposalAcceptedMessage: string;
+  defaultDarkMode?: boolean;
+  minimalMode?: boolean;
+  minimalMessage?: string;
+  minimalSubmessage?: string;
 }

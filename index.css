@@ -1,72 +1,157 @@
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+@import "tailwindcss";
+
+@theme {
+  --color-cream: var(--theme-cream);
+  --color-warm-white: var(--theme-warm-white);
+  --color-soft-gray: var(--theme-soft-gray);
+  --color-lilac: var(--theme-lilac);
+  --color-rose: var(--theme-rose);
+  --color-purple: var(--theme-purple);
+  --color-plum: var(--theme-plum);
+  --color-text-dark: var(--theme-text-dark);
+  --color-text-soft: var(--theme-text-soft);
+
+  --font-crimson: "Crimson Pro", Georgia, serif;
+  --font-cormorant: "Cormorant Garamond", Georgia, serif;
+  --font-karla: "Karla", system-ui, -apple-system, sans-serif;
+
+  --animate-float: float 15s infinite ease-in-out;
+  --animate-float-slow: float 20s infinite ease-in-out reverse;
+  --animate-fadeInUp: fadeInUp 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  --animate-fadeInMessage: fadeInMessage 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  --animate-heartbeat: heartbeat 1.6s ease-in-out infinite;
+  --animate-breathe: breathe 6s ease-in-out infinite;
+  --animate-sway: sway 4s ease-in-out infinite;
+  --animate-blob: blob 12s infinite ease-in-out;
+  --animate-spin-slow: spin 10s linear infinite;
 }
 
-body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans',
-    'Helvetica Neue', sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  background: #f5f5f5;
-  color: #333;
+:root {
+  --theme-cream: #f9f6f1;
+  --theme-warm-white: #fefdfb;
+  --theme-soft-gray: #d4d0ca;
+  --theme-lilac: #e8d5f2;
+  --theme-rose: #f4e4e8;
+  --theme-purple: #b88fd1;
+  --theme-plum: #8d63a8;
+  --theme-text-dark: #3f3a36;
+  --theme-text-soft: #706861;
 }
 
-#root {
-  min-height: 100vh;
+html.dark-candle {
+  --theme-cream: #151116;
+  --theme-warm-white: #1e1821;
+  --theme-soft-gray: #3c3340;
+  --theme-lilac: #3e2d4a;
+  --theme-rose: #3b242d;
+  --theme-purple: #b98fd6;
+  --theme-plum: #d4b5e8;
+  --theme-text-dark: #f2ece6;
+  --theme-text-soft: #b8aea6;
 }
 
-button {
-  cursor: pointer;
-  border: none;
-  padding: 10px 20px;
-  font-size: 1rem;
-  border-radius: 4px;
-  background: #007bff;
-  color: white;
-  transition: background 0.3s;
+@keyframes float {
+  0%, 100% { transform: translateY(0) translateX(0); }
+  50% { transform: translateY(-18px) translateX(8px); }
 }
 
-button:hover {
-  background: #0056b3;
+@keyframes breathe {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.04); opacity: 1; }
 }
 
-input, textarea, select {
-  padding: 10px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  font-size: 1rem;
-  font-family: inherit;
+@keyframes sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
 }
 
-input:focus, textarea:focus, select:focus {
-  outline: none;
-  border-color: #007bff;
-  box-shadow: 0 0 5px rgba(0, 123, 255, 0.5);
+@keyframes blob {
+  0%, 100% { transform: translate(0px, 0px) scale(1); }
+  33% { transform: translate(24px, -36px) scale(1.12); }
+  66% { transform: translate(-18px, 16px) scale(0.92); }
 }
 
-.container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 20px;
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-.card {
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  padding: 20px;
-  margin-bottom: 20px;
+@keyframes fadeInMessage {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-h1, h2, h3 {
-  margin-bottom: 15px;
-  color: #222;
+@keyframes heartbeat {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
 }
 
-p {
-  line-height: 1.6;
-  margin-bottom: 10px;
+@keyframes eqBar {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes petalFall {
+  0% { transform: translateY(-10vh) rotate(0deg); opacity: 0; }
+  15% { opacity: 0.9; }
+  85% { opacity: 0.85; }
+  100% { transform: translateY(105vh) rotate(320deg); opacity: 0; }
+}
+
+@layer base {
+  body {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+    background-color: var(--theme-cream);
+    color: var(--theme-text-dark);
+  }
+
+  img {
+    -webkit-user-drag: none;
+    user-drag: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--theme-plum);
+    outline-offset: 3px;
+  }
+}
+
+.grain-bg {
+  background-image: url('data:image/svg+xml;utf8,<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><filter id="noiseFilter"><feTurbulence type="fractalNoise" baseFrequency="2.2" numOctaves="3" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(%23noiseFilter)" opacity="0.07"/></svg>');
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(184, 143, 209, 0.45);
+  border-radius: 9999px;
+}
+
+.eq-bar {
+  transform-origin: bottom;
+  animation: eqBar 0.9s ease-in-out infinite;
+}
+
+.eq-bar-2 { animation-delay: 0.2s; animation-duration: 0.75s; }
+.eq-bar-3 { animation-delay: 0.4s; animation-duration: 1.05s; }
+.eq-bar-4 { animation-delay: 0.15s; animation-duration: 0.85s; }
+
+.petal {
+  animation: petalFall linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

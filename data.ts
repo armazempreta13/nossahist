@@ -4,16 +4,20 @@ export const INITIAL_CONFIG: SiteConfig = {
   coupleName: "Philippe & Cristina",
   subtitle: "cada momento guardado, cada palavra sentida",
   avatarLetter: "♡",
-  musicTitle: "Papoulas",
-  musicArtist: "Yago Oproprio",
-  musicLyric: "\"Eu vejo flores em você...\"",
-  // Lista de Músicas Sugeridas (Copie a URL desejada para o soundcloudUrl):
-  // 1. Yago oProprio - Papoulas: https://soundcloud.com/yagooproprio/papoulas
-  // 2. The Neighbourhood - Sweater Weather: https://soundcloud.com/theneighbourhood/sweater-weather
-  // 3. Usher - My Boo: https://soundcloud.com/usher-raymond-music/my-boo-1
-  // 4. Deusa (não encontrado link oficial exato, usando placeholder): https://soundcloud.com/search?q=venere%20vai%20venus%20deusa
-  soundcloudUrl: "https://soundcloud.com/yagooproprio/papoulas", 
-  proposalText: "Cristina, você aceita escrever o resto da nossa história comigo? Quer casar comigo?"
+  startDate: "2024-05-12",
+  musicTitle: "Deusa",
+  musicArtist: "Venere Vai Venus",
+  musicLyric: "\"As flores que eu dei estão mortas...\"",
+  soundcloudUrl: "",
+  youtubeUrl: "https://www.youtube.com/watch?v=xZV0euTYkEQ",
+  proposalTitle: "Para sempre?",
+  proposalText: "Cristina, você aceita escrever o resto da nossa história comigo? Quer casar comigo?",
+  proposalAcceptLabel: "Sim, para sempre",
+  proposalAcceptedMessage: "Agora essa história não tem mais ponto final — só capítulos novos ao seu lado.",
+  defaultDarkMode: false,
+  minimalMode: true,
+  minimalMessage: "ainda sinto a sua falta.",
+  minimalSubmessage: "e ainda espero você voltar.",
 };
 
 export const INITIAL_POSTS: Post[] = [
@@ -22,13 +26,15 @@ export const INITIAL_POSTS: Post[] = [
     type: 'chat',
     emoji: '💜',
     title: 'o começo sem perceber',
+    dateLabel: 'Capítulo I • O primeiro oi',
+    location: 'Onde tudo começou',
     quote: '"não achei que uma conversa tão simples fosse bagunçar tanta coisa aqui dentro."',
     content: [
       'Parece tão simples agora. Um "oi" que mudou tudo. Mas naquele momento eu não sabia que aquela conversa seria o começo de algo que eu nem conseguia imaginar.',
       'Engraçado como as maiores histórias começam com as menores palavras. A gente nunca sabe quando um momento casual vai se transformar em algo inesquecível.'
     ],
     chatMessages: [
-      { id: '1', text: 'oi, ainda lembra de mim?', time: '19:23', isRight: false },
+      { id: '1', text: 'oi, ainda lembra de mim?', time: '19:23', isRight: false, senderName: 'Cristina' },
     ],
     interludePhrase: "algumas histórias não têm aviso prévio, elas simplesmente acontecem."
   },
@@ -37,6 +43,8 @@ export const INITIAL_POSTS: Post[] = [
     type: 'chat',
     emoji: '🌙',
     title: 'conversas de madrugada',
+    dateLabel: 'Capítulo II • Sem hora pra dormir',
+    location: 'Entre risadas e silêncios bons',
     quote: '"é estranho quando alguém aparece e você percebe que o tempo começa a passar mais rápido quando está falando com ela."',
     content: [
       'Começamos a conversar e simplesmente não paramos. Horas viravam minutos. Os assuntos nunca acabavam. Cada resposta sua me fazia querer saber mais.',
@@ -44,11 +52,11 @@ export const INITIAL_POSTS: Post[] = [
       'O sono perdeu completamente a graça perto de você.'
     ],
     chatMessages: [
-      { id: 'c1', text: 'caramba, já é meia noite', time: '00:03', isRight: true },
-      { id: 'c2', text: 'sério??? nem percebi', time: '00:04', isRight: false },
-      { id: 'c3', text: 'eu também não', time: '00:04', isRight: true },
-      { id: 'c4', text: 'mas eu não quero parar de conversar', time: '00:05', isRight: true },
-      { id: 'c5', text: 'então não para...', time: '00:06', isRight: false },
+      { id: 'c1', text: 'caramba, já é meia noite', time: '00:03', isRight: true, senderName: 'Philippe' },
+      { id: 'c2', text: 'sério??? nem percebi', time: '00:04', isRight: false, senderName: 'Cristina' },
+      { id: 'c3', text: 'eu também não', time: '00:04', isRight: true, senderName: 'Philippe' },
+      { id: 'c4', text: 'mas eu não quero parar de conversar', time: '00:05', isRight: true, senderName: 'Philippe' },
+      { id: 'c5', text: 'então não para...', time: '00:06', isRight: false, senderName: 'Cristina' },
     ],
     interludePhrase: "madrugadas que valeram mais que dias inteiros."
   },
@@ -57,6 +65,8 @@ export const INITIAL_POSTS: Post[] = [
     type: 'image',
     emoji: '✨',
     title: 'o sorriso que entregou tudo',
+    dateLabel: 'Capítulo III • Primeiro encontro',
+    location: 'Frente a frente',
     quote: '"você é exatamente como eu imaginava… e ao mesmo tempo completamente diferente. melhor diferente."',
     content: [
       'Eu estava nervoso. Muito nervoso. Criei mil cenários na minha cabeça de como seria te ver pessoalmente.',
@@ -72,6 +82,8 @@ export const INITIAL_POSTS: Post[] = [
     type: 'image',
     emoji: '🤝',
     title: 'mãos entrelaçadas',
+    dateLabel: 'Capítulo IV • O encaixe',
+    location: 'Caminhando sem pressa',
     quote: '"o encaixe perfeito que eu nem sabia que existia."',
     content: [
       'Não foi planejado. Estávamos andando e, de repente, nossas mãos se encontraram.',
@@ -87,6 +99,8 @@ export const INITIAL_POSTS: Post[] = [
     type: 'chat',
     emoji: '💋',
     title: 'o beijo que parou o tempo',
+    dateLabel: 'Capítulo V • Antes e depois',
+    location: 'Sob o silêncio da noite',
     quote: '"engraçado como um momento tão curto consegue dividir a vida em antes e depois."',
     content: [
       'Não foi só um beijo. Foi o momento em que o mundo ao redor desapareceu completamente.',
@@ -94,10 +108,10 @@ export const INITIAL_POSTS: Post[] = [
       'E quando nossos lábios se encontraram, eu entendi o que é estar exatamente onde você deveria estar.'
     ],
     chatMessages: [
-      { id: 'b1', text: 'por que você tá me olhando assim?', time: '21:34', isRight: true },
-      { id: 'b2', text: 'posso te beijar?', time: '21:35', isRight: false },
-      { id: 'b3', text: '...', time: '21:35', isRight: true },
-      { id: 'b4', text: 'eu achei que você nunca ia perguntar', time: '21:36', isRight: true },
+      { id: 'b1', text: 'por que você tá me olhando assim?', time: '21:34', isRight: true, senderName: 'Philippe' },
+      { id: 'b2', text: 'posso te beijar?', time: '21:35', isRight: false, senderName: 'Cristina' },
+      { id: 'b3', text: '...', time: '21:35', isRight: true, senderName: 'Philippe' },
+      { id: 'b4', text: 'eu achei que você nunca ia perguntar', time: '21:36', isRight: true, senderName: 'Philippe' },
     ],
     interludePhrase: "e o mundo ficou mudo por um segundo."
   },
@@ -106,6 +120,8 @@ export const INITIAL_POSTS: Post[] = [
     type: 'text',
     emoji: '🥀',
     title: 'quando você precisou partir',
+    dateLabel: 'Capítulo VI • O intervalo',
+    location: 'Dias difíceis',
     quote: '"ver você ir embora foi como assistir o pôr do sol sabendo que a noite seria longa demais."',
     content: [
       'Houve aquele momento. Aquele momento difícil em que nossos caminhos precisaram se desencontrar temporariamente.',
@@ -119,6 +135,8 @@ export const INITIAL_POSTS: Post[] = [
     type: 'image',
     emoji: '🌧️',
     title: 'os dias de espera',
+    dateLabel: 'Capítulo VII • A teimosia do coração',
+    location: 'Na saudade',
     quote: '"eu te procurei em cada música, em cada memória, em cada esperança."',
     content: [
       'Os dias passaram arrastados. Eu tentava seguir em frente, tentava sorrir, mas no fundo estava sempre esperando.',
@@ -134,6 +152,8 @@ export const INITIAL_POSTS: Post[] = [
     type: 'chat',
     emoji: '❤️‍🩹',
     title: 'quando você voltou',
+    dateLabel: 'Capítulo VIII • O reencontro',
+    location: 'O sinal que eu esperava',
     quote: '"e de repente, a vida voltou a fazer sentido."',
     content: [
       'Eu nunca vou esquecer o momento em que você reapareceu. O coração disparou, as mãos tremeram, o mundo parou.',
@@ -142,10 +162,10 @@ export const INITIAL_POSTS: Post[] = [
       'Naquele instante, eu entendi: algumas pessoas viajam o mundo inteiro só pra descobrir que o lar delas é o abraço de alguém.'
     ],
     chatMessages: [
-      { id: 'r1', text: 'Oi, bom dia! Fiquei com a consciência um pouquinho pesada de estar com seu terço, quer que eu te devolva?', time: '09:12', isRight: false },
-      { id: 'r2', text: 'Oi, Cris, bom dia.', time: '09:15', isRight: true },
-      { id: 'r3', text: 'não precisa, foi um presente', time: '09:15', isRight: true },
-      { id: 'r4', text: 'mas se você quiser me ver...', time: '09:16', isRight: true },
+      { id: 'r1', text: 'Oi, bom dia! Fiquei com a consciência um pouquinho pesada de estar com seu terço, quer que eu te devolva?', time: '09:12', isRight: false, senderName: 'Cristina' },
+      { id: 'r2', text: 'Oi, Cris, bom dia.', time: '09:15', isRight: true, senderName: 'Philippe' },
+      { id: 'r3', text: 'não precisa, foi um presente', time: '09:15', isRight: true, senderName: 'Philippe' },
+      { id: 'r4', text: 'mas se você quiser me ver...', time: '09:16', isRight: true, senderName: 'Philippe' },
     ],
     interludePhrase: "o destino não erra o endereço."
   },
@@ -154,6 +174,8 @@ export const INITIAL_POSTS: Post[] = [
     type: 'chat',
     emoji: '💝',
     title: 'reconstruindo nós',
+    dateLabel: 'Capítulo IX • Peça por peça',
+    location: 'De volta ao lar',
     quote: '"obrigada por ter voltado pra mim. obrigada por não desistir de nós."',
     content: [
       'Ter você de volta me fez ter certeza de uma coisa: eu não quero viver nem mais um dia longe de você.',
@@ -161,10 +183,10 @@ export const INITIAL_POSTS: Post[] = [
       'Cada conversa era uma peça sendo recolocada no lugar. Cada encontro era a certeza de que valeu a pena esperar.'
     ],
     chatMessages: [
-      { id: 'a1', text: 'obrigada por não ter desistido de mim', time: '22:47', isRight: false },
-      { id: 'a2', text: 'por ter ficado 🥹', time: '22:48', isRight: false },
-      { id: 'a3', text: 'eu nunca vou desistir de você', time: '22:49', isRight: true },
-      { id: 'a4', text: 'nunca', time: '22:49', isRight: true },
+      { id: 'a1', text: 'obrigada por não ter desistido de mim', time: '22:47', isRight: false, senderName: 'Cristina' },
+      { id: 'a2', text: 'por ter ficado 🥹', time: '22:48', isRight: false, senderName: 'Cristina' },
+      { id: 'a3', text: 'eu nunca vou desistir de você', time: '22:49', isRight: true, senderName: 'Philippe' },
+      { id: 'a4', text: 'nunca', time: '22:49', isRight: true, senderName: 'Philippe' },
     ],
     interludePhrase: "meu lugar favorito no mundo é ao seu lado."
   },
@@ -173,6 +195,8 @@ export const INITIAL_POSTS: Post[] = [
     type: 'chat',
     emoji: '💖',
     title: 'eu te amo (de verdade)',
+    dateLabel: 'Capítulo X • A certeza',
+    location: 'Sem medo de sentir',
     quote: '"com todo meu corpo, com toda a minha alma..."',
     content: [
       'E então você disse. Disse de um jeito que fez meu peito apertar e os olhos encherem.',
@@ -180,13 +204,13 @@ export const INITIAL_POSTS: Post[] = [
       'Eu reli essas mensagens mil vezes. A intensidade de cada palavra só cresce com o tempo.'
     ],
     chatMessages: [
-      { id: 'd1', text: 'quero que saiba, que eu te amo', time: '22:25', isRight: false },
-      { id: 'd2', text: 'de verdade mesmo', time: '22:25', isRight: false },
-      { id: 'd3', text: 'com todo meu corpo', time: '22:26', isRight: false },
-      { id: 'd4', text: 'com toda a minha alma', time: '22:26', isRight: false },
-      { id: 'd5', text: 'tô com uma saudade imensa', time: '22:27', isRight: false },
-      { id: 'd6', text: 'eu também te amo', time: '22:28', isRight: true },
-      { id: 'd7', text: 'mais do que eu consigo colocar em palavras', time: '22:28', isRight: true },
+      { id: 'd1', text: 'quero que saiba, que eu te amo', time: '22:25', isRight: false, senderName: 'Cristina' },
+      { id: 'd2', text: 'de verdade mesmo', time: '22:25', isRight: false, senderName: 'Cristina' },
+      { id: 'd3', text: 'com todo meu corpo', time: '22:26', isRight: false, senderName: 'Cristina' },
+      { id: 'd4', text: 'com toda a minha alma', time: '22:26', isRight: false, senderName: 'Cristina' },
+      { id: 'd5', text: 'tô com uma saudade imensa', time: '22:27', isRight: false, senderName: 'Cristina' },
+      { id: 'd6', text: 'eu também te amo', time: '22:28', isRight: true, senderName: 'Philippe' },
+      { id: 'd7', text: 'mais do que eu consigo colocar em palavras', time: '22:28', isRight: true, senderName: 'Philippe' },
     ],
     interludePhrase: "e então, éramos um. de verdade."
   },
@@ -195,6 +219,8 @@ export const INITIAL_POSTS: Post[] = [
     type: 'image',
     emoji: '🎞️',
     title: 'nossa história em imagens',
+    dateLabel: 'Capítulo XI • Retratos de nós',
+    location: 'Em cada fotografia',
     quote: '"fecho os olhos e agradeço por cada capítulo que vivemos juntos."',
     content: [
       'Olho para as nossas fotos e vejo a nossa jornada inteira. Os sorrisos, os abraços, os momentos roubados.',
@@ -210,6 +236,8 @@ export const INITIAL_POSTS: Post[] = [
     type: 'text',
     emoji: '📅',
     title: 'hoje',
+    dateLabel: 'Capítulo XII • O presente',
+    location: 'Aqui e agora',
     quote: '"tudo o que passamos foi pra nos trazer até este exato momento."',
     content: [
       'Hoje eu acordei diferente. Com uma certeza que martelava no peito e não me deixava em paz.',
@@ -224,12 +252,13 @@ export const INITIAL_POSTS: Post[] = [
     type: 'text',
     emoji: '♾️',
     title: 'a próxima página',
+    dateLabel: 'Capítulo XIII • O amanhã',
+    location: 'Nosso futuro',
     quote: '"talvez o sempre seja muito tempo. mas é exatamente o tempo que eu quero tentar com você."',
     content: [
       'Dizem que nada dura pra sempre. Mas eu quero provar que eles estão errados.',
       'Cristina, a gente já escreveu o começo dessa história. Sobrevivemos ao meio turbulento, ao tempo separados, à saudade.',
-      'Agora só falta uma coisa pra essa história ficar completa...',
-
+      'Agora só falta uma coisa pra essa história ficar completa...'
     ]
   }
 ];

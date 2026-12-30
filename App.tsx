@@ -5,59 +5,113 @@ import { INITIAL_POSTS, INITIAL_CONFIG } from './data';
 import { Post, SiteConfig } from './types';
 
 function App() {
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(() => window.location.hash === '#admin');
+  const [previewChapterId, setPreviewChapterId] = useState<string | null>(null);
   const [posts, setPosts] = useState<Post[]>(INITIAL_POSTS);
   const [config, setConfig] = useState<SiteConfig>(INITIAL_CONFIG);
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('nh_dark_mode');
+      return saved ? JSON.parse(saved) : Boolean(INITIAL_CONFIG.defaultDarkMode);
+    } catch {
+      return false;
+    }
+  });
 
-  // Load from local storage on mount to persist changes in this "serverless" demo
   useEffect(() => {
-    const savedPosts = localStorage.getItem('nh_posts');
-    const savedConfig = localStorage.getItem('nh_config');
-    
+    const savedPosts = localStorage.getItem('nh_posts_v2');
+    const savedConfig = localStorage.getItem('nh_config_v2');
+
     if (savedPosts) {
       try {
-        setPosts(JSON.parse(savedPosts));
-      } catch (e) {
-        console.error("Failed to parse saved posts", e);
+        const parsed = JSON.parse(savedPosts);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setPosts(parsed);
+        }
+      } catch {
+        // fallback to INITIAL_POSTS
       }
     }
-    
+
     if (savedConfig) {
       try {
-        setConfig(JSON.parse(savedConfig));
-      } catch (e) {
-        console.error("Failed to parse saved config", e);
+        const parsed = JSON.parse(savedConfig);
+        setConfig({
+          ...INITIAL_CONFIG,
+          ...parsed,
+          soundcloudUrl: parsed.soundcloudUrl ?? INITIAL_CONFIG.soundcloudUrl,
+          youtubeUrl: parsed.youtubeUrl ?? INITIAL_CONFIG.youtubeUrl,
+        });
+      } catch {
+        // fallback to INITIAL_CONFIG
       }
     }
   }, []);
 
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark-candle', isDarkMode);
+    try {
+      localStorage.setItem('nh_dark_mode', JSON.stringify(isDarkMode));
+    } catch {
+      // ignore storage errors
+    }
+  }, [isDarkMode]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setIsAdmin(window.location.hash === '#admin');
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
   const handleUpdatePosts = (newPosts: Post[]) => {
     setPosts(newPosts);
-    localStorage.setItem('nh_posts', JSON.stringify(newPosts));
+    localStorage.setItem('nh_posts_v2', JSON.stringify(newPosts));
   };
 
   const handleUpdateConfig = (newConfig: SiteConfig) => {
     setConfig(newConfig);
-    localStorage.setItem('nh_config', JSON.stringify(newConfig));
+    localStorage.setItem('nh_config_v2', JSON.stringify(newConfig));
+  };
+
+  const handleResetDefaults = () => {
+    setPosts(INITIAL_POSTS);
+    setConfig(INITIAL_CONFIG);
+    localStorage.removeItem('nh_posts_v2');
+    localStorage.removeItem('nh_config_v2');
   };
 
   if (isAdmin) {
     return (
-      <AdminDashboard 
-        posts={posts} 
-        config={config} 
+      <AdminDashboard
+        posts={posts}
+        config={config}
         onUpdatePosts={handleUpdatePosts}
         onUpdateConfig={handleUpdateConfig}
-        onExit={() => setIsAdmin(false)}
+        onResetDefaults={handleResetDefaults}
+        onExit={(chapterId) => {
+          setPreviewChapterId(chapterId ?? null);
+          setIsAdmin(false);
+          if (window.location.hash === '#admin') {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+        }}
       />
     );
   }
 
   return (
-    <PublicStory 
-      posts={posts} 
-      config={config} 
-      onAdminClick={() => setIsAdmin(true)} 
+    <PublicStory
+      posts={posts}
+      config={config}
+      isDarkMode={isDarkMode}
+      onToggleDarkMode={() => setIsDarkMode(prev => !prev)}
+      initialChapterId={previewChapterId}
+      onAdminClick={() => {
+        setPreviewChapterId(null);
+        setIsAdmin(true);
+      }}
     />
   );
 }

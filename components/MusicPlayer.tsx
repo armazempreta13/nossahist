@@ -1,74 +1,255 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
+import { Play, Pause, Volume2, VolumeX, Minimize2, Maximize2, ExternalLink } from 'lucide-react';
 
 interface MusicPlayerProps {
     title: string;
     artist: string;
     lyric: string;
-    youtubeId?: string;
     soundcloudUrl?: string;
+    youtubeUrl?: string;
     shouldPlay?: boolean;
+    inline?: boolean;
 }
 
 declare global {
     interface Window {
         SC: any;
+        YT: any;
+        onYouTubeIframeAPIReady?: () => void;
     }
 }
+
+const formatTime = (ms: number): string => {
+    if (!ms || ms <= 0 || Number.isNaN(ms)) return '0:00';
+    const totalSeconds = Math.floor(ms / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+};
+
+const extractYouTubeId = (url?: string): string | null => {
+    if (!url) return null;
+    const trimmed = url.trim();
+    if (!trimmed) return null;
+    const match = trimmed.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
+    if (match?.[1]) return match[1];
+    if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+    return null;
+};
 
 const MusicPlayer: React.FC<MusicPlayerProps> = ({
     title,
     artist,
     lyric,
-    soundcloudUrl = "https://soundcloud.com/yagooproprio/papoulas",
-    shouldPlay = false
+    soundcloudUrl,
+    youtubeUrl,
+    shouldPlay = false,
+    inline = false,
 }) => {
+    const youtubeId = useMemo(() => extractYouTubeId(youtubeUrl), [youtubeUrl]);
+    const useYouTube = Boolean(youtubeId);
+
     const [isPlaying, setIsPlaying] = useState(false);
     const [progress, setProgress] = useState(0);
+    const [duration, setDuration] = useState(0);
+    const [position, setPosition] = useState(0);
+    const [volume, setVolume] = useState(80);
+    const [isMuted, setIsMuted] = useState(false);
+    const [isMinimized, setIsMinimized] = useState(false);
     const [widgetReady, setWidgetReady] = useState(false);
-    const iframeRef = useRef<HTMLIFrameElement>(null);
-    const widgetRef = useRef<any>(null);
-    const progressInterval = useRef<any>(null);
-    const hasStarted = useRef(false);
-    const isFinished = useRef(false);
+    const [loadError, setLoadError] = useState(false);
 
-    const clearProgress = () => {
+    const scIframeRef = useRef<HTMLIFrameElement>(null);
+    const scWidgetRef = useRef<any>(null);
+    const ytHostRef = useRef<HTMLDivElement>(null);
+    const ytPlayerRef = useRef<any>(null);
+    const progressInterval = useRef<ReturnType<typeof setInterval> | null>(null);
+    const hasAutoStarted = useRef(false);
+    const isFinished = useRef(false);
+    const volumeRef = useRef({ volume: 80, isMuted: false });
+
+    volumeRef.current = { volume, isMuted };
+
+    const clearProgress = useCallback(() => {
         if (progressInterval.current) {
             clearInterval(progressInterval.current);
             progressInterval.current = null;
         }
-    };
+    }, []);
 
-    const initWidget = () => {
-        if (!iframeRef.current || !window.SC) return;
+    // YouTube Player Initialization (StrictMode-safe with imperative child mount node)
+    useEffect(() => {
+        if (!useYouTube || !youtubeId) return;
+
+        let cancelled = false;
+        setWidgetReady(false);
+        setLoadError(false);
+        setIsPlaying(false);
+        setProgress(0);
+        setPosition(0);
+        setDuration(0);
+
+        const mountPlayer = () => {
+            if (cancelled || !ytHostRef.current || !window.YT?.Player) return;
+
+            if (ytPlayerRef.current?.destroy) {
+                try {
+                    ytPlayerRef.current.destroy();
+                } catch {
+                    // ignore cleanup error
+                }
+                ytPlayerRef.current = null;
+            }
+
+            ytHostRef.current.innerHTML = '';
+            const mountNode = document.createElement('div');
+            ytHostRef.current.appendChild(mountNode);
+
+            ytPlayerRef.current = new window.YT.Player(mountNode, {
+                videoId: youtubeId,
+                width: '200',
+                height: '200',
+                playerVars: {
+                    autoplay: 0,
+                    controls: 0,
+                    disablekb: 1,
+                    fs: 0,
+                    iv_load_policy: 3,
+                    modestbranding: 1,
+                    playsinline: 1,
+                    rel: 0,
+                    origin: window.location.origin,
+                },
+                events: {
+                    onReady: (event: any) => {
+                        if (cancelled) {
+                            event.target?.destroy?.();
+                            return;
+                        }
+                        setWidgetReady(true);
+                        const { volume: v, isMuted: m } = volumeRef.current;
+                        event.target.setVolume(m ? 0 : v);
+                        const durSec = event.target.getDuration?.() || 0;
+                        if (durSec > 0) setDuration(durSec * 1000);
+                    },
+                    onStateChange: (event: any) => {
+                        if (cancelled || !window.YT?.PlayerState) return;
+                        const state = event.data;
+                        if (state === window.YT.PlayerState.PLAYING) {
+                            setIsPlaying(true);
+                            isFinished.current = false;
+                            clearProgress();
+                            progressInterval.current = setInterval(() => {
+                                const p = ytPlayerRef.current;
+                                if (!p?.getDuration || !p?.getCurrentTime) return;
+                                const durMs = (p.getDuration() || 0) * 1000;
+                                const posMs = (p.getCurrentTime() || 0) * 1000;
+                                if (durMs > 0) {
+                                    setDuration(prev => (Math.abs(prev - durMs) > 500 ? durMs : prev));
+                                    setPosition(posMs);
+                                    setProgress((posMs / durMs) * 100);
+                                }
+                            }, 500);
+                        } else if (state === window.YT.PlayerState.PAUSED) {
+                            setIsPlaying(false);
+                            clearProgress();
+                        } else if (state === window.YT.PlayerState.ENDED) {
+                            setIsPlaying(false);
+                            setProgress(100);
+                            isFinished.current = true;
+                            clearProgress();
+                        }
+                    },
+                    onError: () => {
+                        if (cancelled) return;
+                        setLoadError(true);
+                        setIsPlaying(false);
+                        clearProgress();
+                    },
+                },
+            });
+        };
+
+        if (window.YT?.Player) {
+            mountPlayer();
+        } else {
+            const prevReady = window.onYouTubeIframeAPIReady;
+            window.onYouTubeIframeAPIReady = () => {
+                prevReady?.();
+                mountPlayer();
+            };
+            const existingScript = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
+            if (!existingScript) {
+                const script = document.createElement('script');
+                script.src = 'https://www.youtube.com/iframe_api';
+                script.async = true;
+                script.onerror = () => setLoadError(true);
+                document.body.appendChild(script);
+            }
+        }
+
+        return () => {
+            cancelled = true;
+            clearProgress();
+            if (ytPlayerRef.current?.destroy) {
+                try {
+                    ytPlayerRef.current.destroy();
+                } catch {
+                    // ignore
+                }
+                ytPlayerRef.current = null;
+            }
+            if (ytHostRef.current) {
+                ytHostRef.current.innerHTML = '';
+            }
+        };
+    }, [useYouTube, youtubeId, clearProgress]);
+
+    // SoundCloud Player Initialization (fallback when youtubeUrl is empty)
+    const initSoundCloudWidget = useCallback(() => {
+        if (!scIframeRef.current || !window.SC?.Widget) return;
+
+        setWidgetReady(false);
+        setLoadError(false);
 
         try {
-            const widget = window.SC.Widget(iframeRef.current);
-            widgetRef.current = widget;
+            const widget = window.SC.Widget(scIframeRef.current);
+            scWidgetRef.current = widget;
 
             widget.bind(window.SC.Widget.Events.READY, () => {
                 setWidgetReady(true);
+                const { volume: v, isMuted: m } = volumeRef.current;
+                widget.setVolume(m ? 0 : v);
+                widget.getDuration((dur: number) => {
+                    if (dur > 0) setDuration(dur);
+                });
             });
 
             widget.bind(window.SC.Widget.Events.PLAY, () => {
                 setIsPlaying(true);
                 isFinished.current = false;
-
                 clearProgress();
                 progressInterval.current = setInterval(() => {
-                    if (!widgetRef.current) return;
-                    widgetRef.current.getDuration((dur: number) => {
-                        widgetRef.current.getPosition((pos: number) => {
+                    if (!scWidgetRef.current) return;
+                    scWidgetRef.current.getDuration((dur: number) => {
+                        scWidgetRef.current.getPosition((pos: number) => {
                             if (dur > 0) {
+                                setDuration(dur);
+                                setPosition(pos);
                                 setProgress((pos / dur) * 100);
                             }
                         });
                     });
-                }, 300);
+                }, 400);
             });
 
             widget.bind(window.SC.Widget.Events.PLAY_PROGRESS, (e: any) => {
                 if (e && e.relativePosition !== undefined) {
                     setProgress(e.relativePosition * 100);
+                    if (e.currentPosition !== undefined) {
+                        setPosition(e.currentPosition);
+                    }
                 }
             });
 
@@ -89,7 +270,6 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                             clearProgress();
                             isFinished.current = true;
                         } else {
-                            // FINISH falso — continua tocando
                             isFinished.current = false;
                             widget.seekTo(pos);
                             widget.play();
@@ -98,100 +278,299 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
                 });
             });
 
-            widget.bind(window.SC.Widget.Events.ERROR, (e: any) => {
-                console.error("SC Widget error:", e);
+            widget.bind(window.SC.Widget.Events.ERROR, () => {
+                setLoadError(true);
+                setIsPlaying(false);
+                clearProgress();
             });
-
-        } catch (error) {
-            console.error("Error initializing SC Widget:", error);
+        } catch {
+            setLoadError(true);
         }
-    };
+    }, [clearProgress]);
 
     useEffect(() => {
+        if (useYouTube) return;
+
         if (!window.SC) {
-            const script = document.createElement('script');
-            script.src = "https://w.soundcloud.com/player/api.js";
-            script.async = true;
-            script.onload = () => initWidget();
-            document.body.appendChild(script);
+            const existingScript = document.querySelector('script[src="https://w.soundcloud.com/player/api.js"]');
+            if (!existingScript) {
+                const script = document.createElement('script');
+                script.src = "https://w.soundcloud.com/player/api.js";
+                script.async = true;
+                script.onload = () => initSoundCloudWidget();
+                script.onerror = () => setLoadError(true);
+                document.body.appendChild(script);
+            } else {
+                existingScript.addEventListener('load', initSoundCloudWidget);
+            }
         } else {
-            initWidget();
+            initSoundCloudWidget();
         }
 
         return () => clearProgress();
-    }, []);
+    }, [useYouTube, soundcloudUrl, initSoundCloudWidget, clearProgress]);
 
+    // Auto-start only when triggered after a user click (e.g. story start)
     useEffect(() => {
-        if (shouldPlay && widgetReady && !hasStarted.current) {
-            hasStarted.current = true;
-            isFinished.current = false;
-            setProgress(0);
-            widgetRef.current?.seekTo(0);
-            widgetRef.current?.play();
+        if (!shouldPlay || !widgetReady || hasAutoStarted.current) return;
+        hasAutoStarted.current = true;
+        isFinished.current = false;
+
+        if (useYouTube && ytPlayerRef.current) {
+            try {
+                ytPlayerRef.current.playVideo?.();
+            } catch {
+                // ignore
+            }
+        } else if (scWidgetRef.current) {
+            scWidgetRef.current.play();
         }
-    }, [shouldPlay, widgetReady]);
+    }, [shouldPlay, widgetReady, useYouTube]);
+
+    // Sync volume
+    useEffect(() => {
+        if (!widgetReady) return;
+        const targetVolume = isMuted ? 0 : volume;
+        if (useYouTube && ytPlayerRef.current?.setVolume) {
+            ytPlayerRef.current.setVolume(targetVolume);
+        } else if (scWidgetRef.current?.setVolume) {
+            scWidgetRef.current.setVolume(targetVolume);
+        }
+    }, [volume, isMuted, widgetReady, useYouTube]);
 
     const togglePlay = () => {
-        if (!widgetRef.current) return;
+        if (!widgetReady) return;
 
-        if (isFinished.current) {
-            isFinished.current = false;
-            setProgress(0);
-            widgetRef.current.seekTo(0);
-            widgetRef.current.play();
+        if (useYouTube && ytPlayerRef.current) {
+            if (isFinished.current) {
+                isFinished.current = false;
+                setProgress(0);
+                setPosition(0);
+                ytPlayerRef.current.seekTo?.(0, true);
+                ytPlayerRef.current.playVideo?.();
+                return;
+            }
+            if (isPlaying) {
+                ytPlayerRef.current.pauseVideo?.();
+            } else {
+                ytPlayerRef.current.playVideo?.();
+            }
             return;
         }
 
+        if (!scWidgetRef.current) return;
+        if (isFinished.current) {
+            isFinished.current = false;
+            setProgress(0);
+            setPosition(0);
+            scWidgetRef.current.seekTo(0);
+            scWidgetRef.current.play();
+            return;
+        }
         if (isPlaying) {
-            widgetRef.current.pause();
+            scWidgetRef.current.pause();
         } else {
-            widgetRef.current.play();
+            scWidgetRef.current.play();
         }
     };
 
+    const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
+        if (!widgetReady || duration <= 0) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const targetMs = duration * ratio;
+
+        if (useYouTube && ytPlayerRef.current?.seekTo) {
+            ytPlayerRef.current.seekTo(targetMs / 1000, true);
+        } else if (scWidgetRef.current?.seekTo) {
+            scWidgetRef.current.seekTo(targetMs);
+        }
+
+        setPosition(targetMs);
+        setProgress(ratio * 100);
+    };
+
+    const externalHref = useYouTube && youtubeId
+        ? `https://www.youtube.com/watch?v=${youtubeId}`
+        : (soundcloudUrl?.trim() || 'https://www.youtube.com/results?search_query=Venere+Vai+Venus+Deusa');
+
+    const thumbUrl = useYouTube && youtubeId
+        ? `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`
+        : null;
+
+    const containerPositionClass = inline
+        ? 'relative w-full max-w-[360px] mx-auto z-20'
+        : `fixed bottom-4 right-4 z-[200] transition-all duration-700 ${
+              shouldPlay ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10 pointer-events-none'
+          } ${isMinimized ? 'w-auto' : 'left-4 md:left-auto md:right-6 md:bottom-6 md:w-[310px]'}`;
+
+    // Render iframe engine directly on document.body (in-viewport 200x200 with near-zero opacity so Chrome/YouTube never throttle audio)
+    const mediaPortal = typeof document !== 'undefined'
+        ? createPortal(
+              <div
+                  className="fixed bottom-0 right-0 w-[200px] h-[200px] overflow-hidden opacity-[0.005] pointer-events-none -z-10"
+                  aria-hidden="true"
+              >
+                  {useYouTube ? (
+                      <div ref={ytHostRef} />
+                  ) : (
+                      <iframe
+                          key={externalHref}
+                          ref={scIframeRef}
+                          title="Reprodutor SoundCloud"
+                          width="200"
+                          height="166"
+                          scrolling="no"
+                          frameBorder="no"
+                          allow="autoplay"
+                          src={`https://w.soundcloud.com/player/?url=${encodeURIComponent(externalHref)}&color=%23b88fd1&auto_play=false&hide_related=true&show_comments=false&show_user=false&show_reposts=false&show_teaser=false&visual=false&single_active=false`}
+                      />
+                  )}
+              </div>,
+              document.body
+          )
+        : null;
+
     return (
         <>
-            <div className="absolute w-[1px] h-[1px] overflow-hidden opacity-0 pointer-events-none -z-50 top-0 left-0">
-                <iframe
-                    ref={iframeRef}
-                    width="100%"
-                    height="166"
-                    scrolling="no"
-                    frameBorder="no"
-                    allow="autoplay"
-                    src={`https://w.soundcloud.com/player/?url=${encodeURIComponent(soundcloudUrl)}&color=%23d4b5e0&auto_play=false&hide_related=true&show_comments=false&show_user=false&show_reposts=false&show_teaser=false&visual=false&single_active=false`}
-                />
-            </div>
+            {mediaPortal}
 
-            <div className={`fixed bottom-[16px] right-[16px] left-[16px] md:left-auto md:right-[24px] md:bottom-[24px] md:w-[280px] bg-warm-white/90 backdrop-blur-xl rounded-2xl p-3 border border-lilac/30 z-[200] shadow-xl transition-all duration-1000 ${shouldPlay ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10 pointer-events-none'}`}>
-                <div className="flex gap-3 items-center mb-2">
-                    <div className="w-10 h-10 bg-gradient-to-br from-purple to-rose rounded-lg shrink-0 shadow-sm relative overflow-hidden flex items-center justify-center">
-                        <div className={`text-lg text-white/90 select-none ${isPlaying ? 'animate-pulse' : ''}`}>♪</div>
+            <aside aria-label="Música" className={containerPositionClass}>
+                {!inline && isMinimized ? (
+                    <div className="flex items-center gap-2 bg-warm-white/95 backdrop-blur-xl rounded-full px-3 py-2 border border-lilac/40 shadow-lg">
+                        <button
+                            onClick={togglePlay}
+                            className="w-8 h-8 rounded-full bg-purple text-white flex items-center justify-center hover:bg-plum transition-colors"
+                            aria-label={isPlaying ? "Pausar música" : "Tocar música"}
+                        >
+                            {isPlaying ? <Pause size={14} /> : <Play size={14} className="ml-0.5" />}
+                        </button>
+                        <div className="pr-1 max-w-[140px]">
+                            <p className="font-crimson text-xs font-semibold text-text-dark truncate">{title}</p>
+                            <p className="font-karla text-[10px] text-text-soft truncate">{artist}</p>
+                        </div>
+                        <button
+                            onClick={() => setIsMinimized(false)}
+                            className="p-1.5 rounded-full text-text-soft hover:text-text-dark hover:bg-lilac/20 transition-colors"
+                            aria-label="Expandir player de música"
+                        >
+                            <Maximize2 size={14} />
+                        </button>
                     </div>
-                    <div className="flex-1 overflow-hidden">
-                        <div className="font-crimson text-sm font-semibold text-text-dark leading-tight truncate">{title}</div>
-                        <div className="font-karla text-[11px] text-text-soft truncate">{artist}</div>
+                ) : (
+                    <div className="bg-warm-white/90 backdrop-blur-xl rounded-2xl p-4 border border-lilac/45 shadow-xl">
+                        <div className="flex gap-3 items-center mb-3">
+                            <div className="w-11 h-11 bg-gradient-to-br from-purple to-plum rounded-xl shrink-0 shadow-sm relative overflow-hidden flex items-center justify-center">
+                                {thumbUrl && (
+                                    <img
+                                        src={thumbUrl}
+                                        alt={`${title} - ${artist}`}
+                                        className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${
+                                            isPlaying ? 'opacity-45' : 'opacity-85'
+                                        }`}
+                                    />
+                                )}
+                                {isPlaying ? (
+                                    <div className="relative z-10 flex items-end gap-0.5 h-4" aria-hidden="true">
+                                        <span className="w-1 h-full bg-white rounded-full eq-bar" />
+                                        <span className="w-1 h-full bg-white rounded-full eq-bar eq-bar-2" />
+                                        <span className="w-1 h-full bg-white rounded-full eq-bar eq-bar-3" />
+                                        <span className="w-1 h-full bg-white rounded-full eq-bar eq-bar-4" />
+                                    </div>
+                                ) : (
+                                    <span className="relative z-10 text-base text-white drop-shadow select-none">♪</span>
+                                )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <div className="font-crimson text-base font-semibold text-text-dark leading-tight truncate">{title}</div>
+                                <div className="font-karla text-xs text-text-soft truncate">{artist}</div>
+                            </div>
+                            <div className="flex items-center gap-1">
+                                <button
+                                    onClick={togglePlay}
+                                    disabled={!widgetReady && !loadError}
+                                    className={`w-9 h-9 rounded-full flex items-center justify-center transition-all disabled:opacity-40 ${
+                                        isPlaying
+                                            ? 'bg-plum text-white shadow-sm'
+                                            : 'bg-lilac/45 hover:bg-plum hover:text-white text-text-dark'
+                                    }`}
+                                    aria-label={isPlaying ? "Pausar música" : "Tocar música"}
+                                >
+                                    {isPlaying ? <Pause size={15} /> : <Play size={15} className="ml-0.5" />}
+                                </button>
+                                {!inline && (
+                                    <button
+                                        onClick={() => setIsMinimized(true)}
+                                        className="w-7 h-7 rounded-full text-text-soft hover:text-text-dark hover:bg-lilac/20 flex items-center justify-center transition-colors"
+                                        aria-label="Minimizar player"
+                                    >
+                                        <Minimize2 size={13} />
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="space-y-1.5 mb-2.5">
+                            <div
+                                role="slider"
+                                tabIndex={0}
+                                aria-label="Progresso da música"
+                                aria-valuemin={0}
+                                aria-valuemax={100}
+                                aria-valuenow={Math.round(progress)}
+                                onClick={handleSeek}
+                                className="w-full h-1.5 bg-lilac/25 rounded-full overflow-hidden cursor-pointer"
+                            >
+                                <div
+                                    className="h-full bg-gradient-to-r from-purple to-plum rounded-full transition-[width] duration-300 ease-linear"
+                                    style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+                                />
+                            </div>
+                            <div className="flex items-center justify-between text-[10px] font-karla text-text-soft/80">
+                                <span>{formatTime(position)}</span>
+                                <div className="flex items-center gap-1.5">
+                                    <button
+                                        onClick={() => setIsMuted(m => !m)}
+                                        className="hover:text-text-dark transition-colors"
+                                        aria-label={isMuted ? "Ativar som" : "Silenciar"}
+                                    >
+                                        {isMuted || volume === 0 ? <VolumeX size={12} /> : <Volume2 size={12} />}
+                                    </button>
+                                    <input
+                                        type="range"
+                                        min={0}
+                                        max={100}
+                                        value={isMuted ? 0 : volume}
+                                        onChange={(e) => {
+                                            const val = Number(e.target.value);
+                                            setVolume(val);
+                                            if (val > 0 && isMuted) setIsMuted(false);
+                                        }}
+                                        aria-label="Volume da música"
+                                        className="w-16 h-1 accent-purple cursor-pointer"
+                                    />
+                                </div>
+                                <span>{duration > 0 ? formatTime(duration) : '--:--'}</span>
+                            </div>
+                        </div>
+
+                        {loadError ? (
+                            <a
+                                href={externalHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center justify-center gap-1.5 text-[11px] font-karla text-plum hover:underline py-1"
+                            >
+                                Ouvir no YouTube <ExternalLink size={11} />
+                            </a>
+                        ) : (
+                            <div className="font-cormorant text-xs italic text-text-soft text-center leading-relaxed px-2 truncate">
+                                {lyric?.replace(/"/g, '') || ''}
+                            </div>
+                        )}
                     </div>
-                    <button
-                        onClick={togglePlay}
-                        className="w-8 h-8 rounded-full bg-lilac/20 hover:bg-lilac/40 text-text-dark flex items-center justify-center transition-all cursor-pointer"
-                        aria-label={isPlaying ? "Pause music" : "Play music"}
-                    >
-                        <span className="text-xs">{isPlaying ? '⏸' : '▶'}</span>
-                    </button>
-                </div>
-
-                <div className="w-full h-1 bg-lilac/10 rounded-full overflow-hidden mb-2">
-                    <div
-                        className="h-full bg-purple rounded-full transition-[width] duration-300 ease-linear"
-                        style={{ width: `${progress}%` }}
-                    />
-                </div>
-
-                <div className="font-cormorant text-xs italic text-text-soft text-center leading-relaxed px-2">
-                    {lyric?.replace(/"/g, '') || ''}
-                </div>
-            </div>
+                )}
+            </aside>
         </>
     );
 };

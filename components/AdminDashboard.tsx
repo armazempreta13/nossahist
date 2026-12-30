@@ -1,35 +1,121 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Post, SiteConfig, PostType } from '../types';
-import { ArrowLeft, Edit2, Plus, Trash2, Save, MoveVertical, X, Music, Heart, MessageSquare, Image as ImageIcon, Type, Sparkles } from 'lucide-react';
+import {
+    ArrowLeft,
+    ArrowUp,
+    ArrowDown,
+    Edit2,
+    Plus,
+    Trash2,
+    Save,
+    X,
+    Music,
+    Heart,
+    MessageSquare,
+    Image as ImageIcon,
+    Type,
+    Sparkles,
+    Search,
+    Download,
+    Upload,
+    RotateCcw,
+    Eye,
+    Check,
+    MapPin,
+    Calendar,
+} from 'lucide-react';
 
 interface AdminDashboardProps {
     posts: Post[];
     config: SiteConfig;
     onUpdatePosts: (posts: Post[]) => void;
     onUpdateConfig: (config: SiteConfig) => void;
-    onExit: () => void;
+    onResetDefaults: () => void;
+    onExit: (previewChapterId?: string) => void;
 }
 
-const AdminDashboard: React.FC<AdminDashboardProps> = ({ posts, config, onUpdatePosts, onUpdateConfig, onExit }) => {
+const TYPE_LABELS: Record<PostType, string> = {
+    text: 'Texto',
+    chat: 'Conversa',
+    image: 'Foto',
+};
+
+const AdminDashboard: React.FC<AdminDashboardProps> = ({
+    posts,
+    config,
+    onUpdatePosts,
+    onUpdateConfig,
+    onResetDefaults,
+    onExit,
+}) => {
     const [activeTab, setActiveTab] = useState<'posts' | 'config'>('posts');
     const [editingPost, setEditingPost] = useState<Post | null>(null);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [typeFilter, setTypeFilter] = useState<'all' | PostType>('all');
+    const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+    const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+    const [toast, setToast] = useState<string | null>(null);
 
-    // Form handlers
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const showToast = (message: string) => {
+        setToast(message);
+        setTimeout(() => setToast(prev => (prev === message ? null : prev)), 3000);
+    };
+
+    const filteredPosts = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        return posts.filter(post => {
+            const matchesType = typeFilter === 'all' || post.type === typeFilter;
+            const matchesSearch =
+                !q ||
+                post.title.toLowerCase().includes(q) ||
+                post.quote.toLowerCase().includes(q) ||
+                (post.dateLabel || '').toLowerCase().includes(q);
+            return matchesType && matchesSearch;
+        });
+    }, [posts, searchQuery, typeFilter]);
+
     const handleSavePost = () => {
         if (!editingPost) return;
-        
-        const newPosts = posts.some(p => p.id === editingPost.id)
-            ? posts.map(p => p.id === editingPost.id ? editingPost : p)
-            : [...posts, editingPost];
-            
+        if (!editingPost.title.trim()) {
+            showToast('Adicione um título antes de salvar.');
+            return;
+        }
+
+        const sanitizedPost: Post = {
+            ...editingPost,
+            title: editingPost.title.trim(),
+            content: editingPost.content.filter((line, i, arr) => line.trim() !== '' || i < arr.length - 1),
+        };
+
+        const exists = posts.some(p => p.id === sanitizedPost.id);
+        const newPosts = exists
+            ? posts.map(p => (p.id === sanitizedPost.id ? sanitizedPost : p))
+            : [...posts, sanitizedPost];
+
         onUpdatePosts(newPosts);
         setEditingPost(null);
+        showToast(exists ? 'Capítulo atualizado com sucesso.' : 'Novo capítulo criado.');
     };
 
     const handleDeletePost = (id: string) => {
-        if (window.confirm("Are you sure you want to delete this moment?")) {
-            onUpdatePosts(posts.filter(p => p.id !== id));
-        }
+        onUpdatePosts(posts.filter(p => p.id !== id));
+        setDeleteConfirmId(null);
+        showToast('Capítulo removido.');
+    };
+
+    const handleMovePost = (id: string, direction: -1 | 1) => {
+        const idx = posts.findIndex(p => p.id === id);
+        if (idx === -1) return;
+        const targetIdx = idx + direction;
+        if (targetIdx < 0 || targetIdx >= posts.length) return;
+
+        const next = [...posts];
+        const [moved] = next.splice(idx, 1);
+        next.splice(targetIdx, 0, moved);
+        onUpdatePosts(next);
+        showToast('Ordem atualizada.');
     };
 
     const handleCreatePost = () => {
@@ -37,308 +123,802 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ posts, config, onUpdate
             id: `post-${Date.now()}`,
             type: 'text',
             emoji: '✨',
-            title: 'New Moment',
-            quote: 'Add a beautiful quote here...',
-            content: ['Write your story paragraph here...'],
+            title: 'novo momento',
+            dateLabel: `Capítulo ${posts.length + 1}`,
+            location: '',
+            quote: '"uma nova memória guardada para sempre."',
+            content: ['Escreva aqui os detalhes desse momento especial...'],
             chatMessages: [],
         };
         setEditingPost(newPost);
     };
 
-    const updateConfig = (key: keyof SiteConfig, value: string) => {
+    const updateConfigField = <K extends keyof SiteConfig>(key: K, value: SiteConfig[K]) => {
         onUpdateConfig({ ...config, [key]: value });
     };
 
+    const handleExportJson = () => {
+        const payload = JSON.stringify({ config, posts, exportedAt: new Date().toISOString() }, null, 2);
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `nossa-historia-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+        showToast('Backup exportado em JSON.');
+    };
+
+    const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = () => {
+            try {
+                const parsed = JSON.parse(String(reader.result));
+                if (Array.isArray(parsed.posts)) {
+                    onUpdatePosts(parsed.posts);
+                }
+                if (parsed.config && typeof parsed.config === 'object') {
+                    onUpdateConfig({ ...config, ...parsed.config });
+                }
+                showToast('Backup importado com sucesso.');
+            } catch {
+                showToast('Arquivo JSON inválido.');
+            }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+    };
+
     return (
-        <div className="min-h-screen bg-gray-50 font-karla text-gray-800">
-            {/* Header */}
-            <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between sticky top-0 z-50">
-                <div className="flex items-center gap-4">
-                    <button onClick={onExit} className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500">
-                        <ArrowLeft size={20} />
-                    </button>
-                    <div>
-                        <h1 className="text-xl font-bold font-cormorant text-gray-900">Dashboard</h1>
-                        <p className="text-xs text-gray-500">Managing "Nossa História"</p>
-                    </div>
+        <div className="min-h-screen bg-cream font-karla text-text-dark">
+            {/* Toast Notification */}
+            {toast && (
+                <div className="fixed bottom-5 right-5 z-[300] px-4 py-2.5 rounded-xl bg-text-dark text-cream text-sm shadow-xl flex items-center gap-2 animate-fadeInUp">
+                    <Check size={15} className="text-lilac" />
+                    <span>{toast}</span>
                 </div>
-                <div className="flex gap-2">
-                    <button 
-                        onClick={() => setActiveTab('posts')}
-                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'posts' ? 'bg-purple text-white shadow-md' : 'hover:bg-gray-100 text-gray-600'}`}
-                    >
-                        Moments
-                    </button>
-                    <button 
-                        onClick={() => setActiveTab('config')}
-                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'config' ? 'bg-purple text-white shadow-md' : 'hover:bg-gray-100 text-gray-600'}`}
-                    >
-                        Site Config
-                    </button>
+            )}
+
+            {/* Header */}
+            <header className="bg-warm-white/90 backdrop-blur-md border-b border-soft-gray/35 px-4 sm:px-6 py-4 sticky top-0 z-50">
+                <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                        <button
+                            onClick={() => onExit()}
+                            className="p-2 hover:bg-lilac/25 rounded-full transition-colors text-text-soft hover:text-text-dark"
+                            aria-label="Voltar para a história"
+                        >
+                            <ArrowLeft size={20} />
+                        </button>
+                        <div>
+                            <h1 className="text-2xl font-cormorant italic font-semibold text-text-dark leading-none">
+                                Painel da História
+                            </h1>
+                            <p className="text-xs text-text-soft mt-1">
+                                Editando: {config.coupleName} ({posts.length} capítulos)
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <button
+                            onClick={() => {
+                                setActiveTab('posts');
+                                setEditingPost(null);
+                            }}
+                            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                                activeTab === 'posts'
+                                    ? 'bg-plum text-white shadow-sm'
+                                    : 'hover:bg-lilac/20 text-text-soft'
+                            }`}
+                        >
+                            Capítulos
+                        </button>
+                        <button
+                            onClick={() => {
+                                setActiveTab('config');
+                                setEditingPost(null);
+                            }}
+                            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                                activeTab === 'config'
+                                    ? 'bg-plum text-white shadow-sm'
+                                    : 'hover:bg-lilac/20 text-text-soft'
+                            }`}
+                        >
+                            Configurações
+                        </button>
+                        <button
+                            onClick={() => onExit()}
+                            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-soft-gray/45 text-sm text-text-dark hover:bg-lilac/20 transition-colors"
+                        >
+                            <Eye size={15} />
+                            <span>Ver site</span>
+                        </button>
+                    </div>
                 </div>
             </header>
 
-            <main className="max-w-5xl mx-auto p-6">
+            <main className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6">
                 {activeTab === 'posts' ? (
-                    <div className="space-y-6">
-                         <div className="flex justify-between items-center">
-                            <h2 className="text-2xl font-cormorant font-bold">Story Moments</h2>
-                            <button onClick={handleCreatePost} className="flex items-center gap-2 bg-text-dark text-white px-4 py-2 rounded-lg hover:bg-black transition-colors shadow-sm">
-                                <Plus size={18} /> New Moment
-                            </button>
-                        </div>
+                    editingPost ? (
+                        <div className="bg-warm-white rounded-2xl shadow-lg border border-soft-gray/35 overflow-hidden animate-fadeInUp">
+                            <div className="p-5 sm:p-6 border-b border-soft-gray/25 flex justify-between items-center bg-lilac/15">
+                                <h2 className="font-cormorant italic text-2xl text-text-dark">
+                                    {posts.some(p => p.id === editingPost.id) ? 'Editar Capítulo' : 'Novo Capítulo'}
+                                </h2>
+                                <button
+                                    onClick={() => setEditingPost(null)}
+                                    className="p-1.5 rounded-full text-text-soft hover:text-red-500 hover:bg-red-50 transition-colors"
+                                    aria-label="Cancelar edição"
+                                >
+                                    <X size={20} />
+                                </button>
+                            </div>
 
-                        {editingPost ? (
-                            <div className="bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden animate-fadeInUp">
-                                <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
-                                    <h3 className="font-bold text-lg">Edit Moment</h3>
-                                    <button onClick={() => setEditingPost(null)} className="text-gray-400 hover:text-red-500"><X size={20}/></button>
-                                </div>
-                                <div className="p-6 space-y-6">
-                                    {/* Core Info */}
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                        <div className="space-y-2">
-                                            <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Title</label>
-                                            <input 
-                                                type="text" 
-                                                value={editingPost.title} 
-                                                onChange={(e) => setEditingPost({...editingPost, title: e.target.value})}
-                                                className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple/50 font-cormorant text-xl"
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Emoji</label>
-                                            <input 
-                                                type="text" 
-                                                value={editingPost.emoji} 
-                                                onChange={(e) => setEditingPost({...editingPost, emoji: e.target.value})}
-                                                className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple/50"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Quote</label>
-                                        <textarea 
-                                            value={editingPost.quote} 
-                                            onChange={(e) => setEditingPost({...editingPost, quote: e.target.value})}
-                                            className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple/50 italic h-20"
+                            <div className="p-5 sm:p-6 space-y-6">
+                                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                    <div className="md:col-span-3 space-y-1.5">
+                                        <label className="text-xs font-semibold text-text-soft uppercase tracking-wider">
+                                            Título
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={editingPost.title}
+                                            onChange={(e) => setEditingPost({ ...editingPost, title: e.target.value })}
+                                            className="w-full p-3 bg-cream/70 border border-soft-gray/45 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple/50 font-cormorant text-xl"
                                         />
                                     </div>
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-semibold text-text-soft uppercase tracking-wider">
+                                            Emoji
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={editingPost.emoji}
+                                            onChange={(e) => setEditingPost({ ...editingPost, emoji: e.target.value })}
+                                            className="w-full p-3 bg-cream/70 border border-soft-gray/45 rounded-xl text-center text-xl focus:outline-none focus:ring-2 focus:ring-purple/50"
+                                        />
+                                    </div>
+                                </div>
 
-                                    {/* Type Selector */}
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Type</label>
-                                        <div className="flex gap-4">
-                                            {(['text', 'chat', 'image'] as PostType[]).map(type => (
-                                                <button
-                                                    key={type}
-                                                    onClick={() => setEditingPost({...editingPost, type})}
-                                                    className={`flex-1 py-3 px-4 rounded-lg border-2 flex items-center justify-center gap-2 transition-all ${editingPost.type === type ? 'border-purple bg-lilac/20 text-purple font-bold' : 'border-gray-100 hover:border-gray-200 text-gray-500'}`}
-                                                >
-                                                    {type === 'text' && <Type size={18} />}
-                                                    {type === 'chat' && <MessageSquare size={18} />}
-                                                    {type === 'image' && <ImageIcon size={18} />}
-                                                    <span className="capitalize">{type}</span>
-                                                </button>
-                                            ))}
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-semibold text-text-soft uppercase tracking-wider flex items-center gap-1.5">
+                                            <Calendar size={12} /> Rótulo / Data do Capítulo
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={editingPost.dateLabel || ''}
+                                            onChange={(e) => setEditingPost({ ...editingPost, dateLabel: e.target.value })}
+                                            placeholder="Ex: Capítulo I • Maio de 2024"
+                                            className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple/50"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-semibold text-text-soft uppercase tracking-wider flex items-center gap-1.5">
+                                            <MapPin size={12} /> Lugar / Clima (Opcional)
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={editingPost.location || ''}
+                                            onChange={(e) => setEditingPost({ ...editingPost, location: e.target.value })}
+                                            placeholder="Ex: Onde tudo começou"
+                                            className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple/50"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="text-xs font-semibold text-text-soft uppercase tracking-wider">
+                                        Citação em destaque
+                                    </label>
+                                    <textarea
+                                        value={editingPost.quote}
+                                        onChange={(e) => setEditingPost({ ...editingPost, quote: e.target.value })}
+                                        className="w-full p-3 bg-cream/70 border border-soft-gray/45 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple/50 italic h-20 font-cormorant text-lg"
+                                    />
+                                </div>
+
+                                {/* Type Selector */}
+                                <div className="space-y-2">
+                                    <label className="text-xs font-semibold text-text-soft uppercase tracking-wider">
+                                        Formato do Capítulo
+                                    </label>
+                                    <div className="grid grid-cols-3 gap-3">
+                                        {(['text', 'chat', 'image'] as PostType[]).map(type => (
+                                            <button
+                                                key={type}
+                                                type="button"
+                                                onClick={() => setEditingPost({ ...editingPost, type })}
+                                                className={`py-3 px-4 rounded-xl border-2 flex items-center justify-center gap-2 transition-all ${
+                                                    editingPost.type === type
+                                                        ? 'border-plum bg-lilac/30 text-plum font-semibold'
+                                                        : 'border-soft-gray/35 hover:border-purple/40 text-text-soft'
+                                                }`}
+                                            >
+                                                {type === 'text' && <Type size={17} />}
+                                                {type === 'chat' && <MessageSquare size={17} />}
+                                                {type === 'image' && <ImageIcon size={17} />}
+                                                <span>{TYPE_LABELS[type]}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Image Fields */}
+                                {editingPost.type === 'image' && (
+                                    <div className="space-y-4 p-4 bg-cream/60 rounded-xl border border-soft-gray/35">
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                                            <div className="md:col-span-2 space-y-3">
+                                                <div className="space-y-1.5">
+                                                    <label className="text-xs font-semibold text-text-soft uppercase">
+                                                        URL da Imagem
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        placeholder="https://..."
+                                                        value={editingPost.imageUrl || ''}
+                                                        onChange={(e) => setEditingPost({ ...editingPost, imageUrl: e.target.value })}
+                                                        className="w-full p-2.5 bg-warm-white border border-soft-gray/45 rounded-lg text-sm"
+                                                    />
+                                                </div>
+                                                <div className="space-y-1.5">
+                                                    <label className="text-xs font-semibold text-text-soft uppercase">
+                                                        Legenda sobre a foto (Opcional)
+                                                    </label>
+                                                    <textarea
+                                                        value={editingPost.imageCaption || ''}
+                                                        onChange={(e) => setEditingPost({ ...editingPost, imageCaption: e.target.value })}
+                                                        className="w-full p-2.5 bg-warm-white border border-soft-gray/45 rounded-lg h-20 font-cormorant text-base"
+                                                    />
+                                                </div>
+                                            </div>
+                                            <div className="aspect-[4/3] rounded-xl overflow-hidden border border-soft-gray/40 bg-warm-white flex items-center justify-center">
+                                                {editingPost.imageUrl ? (
+                                                    <img
+                                                        src={editingPost.imageUrl}
+                                                        alt="Prévia"
+                                                        referrerPolicy="no-referrer"
+                                                        className="w-full h-full object-cover"
+                                                    />
+                                                ) : (
+                                                    <span className="text-xs text-text-soft">Sem imagem</span>
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
+                                )}
 
-                                    {/* Dynamic Content Fields */}
-                                    {editingPost.type === 'image' && (
-                                        <div className="space-y-4 p-4 bg-gray-50 rounded-lg border border-gray-100">
-                                            <div className="space-y-2">
-                                                <label className="text-xs font-bold text-gray-500">Image URL (Unsplash or direct link)</label>
-                                                <input 
-                                                    type="text"
-                                                    placeholder="https://images.unsplash.com..."
-                                                    value={editingPost.imageUrl || ''}
-                                                    onChange={(e) => setEditingPost({...editingPost, imageUrl: e.target.value})}
-                                                    className="w-full p-2 border border-gray-200 rounded"
+                                {/* Chat Fields */}
+                                {editingPost.type === 'chat' && (
+                                    <div className="space-y-3 p-4 bg-cream/60 rounded-xl border border-soft-gray/35">
+                                        <label className="text-xs font-semibold text-text-soft uppercase">
+                                            Mensagens da Conversa
+                                        </label>
+                                        {editingPost.chatMessages?.map((msg, idx) => (
+                                            <div
+                                                key={msg.id}
+                                                className="flex flex-wrap md:flex-nowrap gap-2 items-center p-3 bg-warm-white rounded-xl border border-soft-gray/30"
+                                            >
+                                                <input
+                                                    value={msg.senderName || ''}
+                                                    onChange={(e) => {
+                                                        const newChats = [...(editingPost.chatMessages || [])];
+                                                        newChats[idx] = { ...newChats[idx], senderName: e.target.value };
+                                                        setEditingPost({ ...editingPost, chatMessages: newChats });
+                                                    }}
+                                                    className="w-24 p-2 border border-soft-gray/40 rounded-lg text-xs"
+                                                    placeholder="Nome"
                                                 />
-                                            </div>
-                                            <div className="space-y-2">
-                                                 <label className="text-xs font-bold text-gray-500">Overlay Caption (Optional)</label>
-                                                <textarea 
-                                                    value={editingPost.imageCaption || ''}
-                                                    onChange={(e) => setEditingPost({...editingPost, imageCaption: e.target.value})}
-                                                    className="w-full p-2 border border-gray-200 rounded h-20 font-cormorant"
+                                                <input
+                                                    value={msg.text}
+                                                    onChange={(e) => {
+                                                        const newChats = [...(editingPost.chatMessages || [])];
+                                                        newChats[idx] = { ...newChats[idx], text: e.target.value };
+                                                        setEditingPost({ ...editingPost, chatMessages: newChats });
+                                                    }}
+                                                    className="flex-1 min-w-[160px] p-2 border border-soft-gray/40 rounded-lg text-sm"
+                                                    placeholder="Mensagem..."
                                                 />
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {editingPost.type === 'chat' && (
-                                        <div className="space-y-4 p-4 bg-gray-50 rounded-lg border border-gray-100">
-                                            <label className="text-xs font-bold text-gray-500">Chat Messages</label>
-                                            {editingPost.chatMessages?.map((msg, idx) => (
-                                                <div key={msg.id} className="flex flex-wrap md:flex-nowrap gap-2 items-center p-3 bg-white rounded-lg border border-gray-100 shadow-sm">
-                                                     <input 
-                                                        value={msg.text}
+                                                <div className="flex gap-2 w-full md:w-auto justify-end">
+                                                    <input
+                                                        value={msg.time}
                                                         onChange={(e) => {
                                                             const newChats = [...(editingPost.chatMessages || [])];
-                                                            newChats[idx].text = e.target.value;
-                                                            setEditingPost({...editingPost, chatMessages: newChats});
+                                                            newChats[idx] = { ...newChats[idx], time: e.target.value };
+                                                            setEditingPost({ ...editingPost, chatMessages: newChats });
                                                         }}
-                                                        className="flex-1 min-w-[150px] p-2 border border-gray-200 rounded text-sm"
-                                                        placeholder="Message..."
-                                                     />
-                                                     <div className="flex gap-2 w-full md:w-auto justify-between md:justify-start">
-                                                        <input 
-                                                            value={msg.time}
-                                                            onChange={(e) => {
-                                                                const newChats = [...(editingPost.chatMessages || [])];
-                                                                newChats[idx].time = e.target.value;
-                                                                setEditingPost({...editingPost, chatMessages: newChats});
-                                                            }}
-                                                            className="w-16 p-2 border border-gray-200 rounded text-sm text-center"
-                                                            placeholder="Time"
-                                                        />
-                                                        <button 
-                                                            onClick={() => {
-                                                                const newChats = [...(editingPost.chatMessages || [])];
-                                                                newChats[idx].isRight = !newChats[idx].isRight;
-                                                                setEditingPost({...editingPost, chatMessages: newChats});
-                                                            }}
-                                                            className={`p-2 rounded text-[10px] font-bold w-14 ${msg.isRight ? 'bg-purple text-white' : 'bg-gray-200 text-gray-600'}`}
-                                                        >
-                                                            {msg.isRight ? 'Right' : 'Left'}
-                                                        </button>
-                                                        <button 
-                                                            onClick={() => {
-                                                                const newChats = (editingPost.chatMessages || []).filter((_, i) => i !== idx);
-                                                                setEditingPost({...editingPost, chatMessages: newChats});
-                                                            }}
-                                                            className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded"
+                                                        className="w-16 p-2 border border-soft-gray/40 rounded-lg text-xs text-center"
+                                                        placeholder="Hora"
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            const newChats = [...(editingPost.chatMessages || [])];
+                                                            newChats[idx] = { ...newChats[idx], isRight: !newChats[idx].isRight };
+                                                            setEditingPost({ ...editingPost, chatMessages: newChats });
+                                                        }}
+                                                        className={`px-2.5 py-2 rounded-lg text-[11px] font-semibold w-20 ${
+                                                            msg.isRight ? 'bg-plum text-white' : 'bg-lilac/40 text-text-dark'
+                                                        }`}
+                                                    >
+                                                        {msg.isRight ? 'Direita' : 'Esquerda'}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            const newChats = (editingPost.chatMessages || []).filter((_, i) => i !== idx);
+                                                            setEditingPost({ ...editingPost, chatMessages: newChats });
+                                                        }}
+                                                        className="p-2 text-red-500 hover:bg-red-50 rounded-lg"
+                                                        aria-label="Remover mensagem"
+                                                    >
+                                                        <Trash2 size={15} />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setEditingPost({
+                                                    ...editingPost,
+                                                    chatMessages: [
+                                                        ...(editingPost.chatMessages || []),
+                                                        { id: Date.now().toString(), text: '', time: '21:00', isRight: false, senderName: '' },
+                                                    ],
+                                                })
+                                            }
+                                            className="text-sm text-plum font-semibold flex items-center gap-1 hover:underline pt-1"
+                                        >
+                                            <Plus size={15} /> Adicionar mensagem
+                                        </button>
+                                    </div>
+                                )}
+
+                                <div className="space-y-1.5">
+                                    <label className="text-xs font-semibold text-text-soft uppercase tracking-wider">
+                                        Texto Narrativo (Parágrafos)
+                                    </label>
+                                    <textarea
+                                        value={editingPost.content.join('\n\n')}
+                                        onChange={(e) => setEditingPost({ ...editingPost, content: e.target.value.split('\n\n') })}
+                                        className="w-full p-4 bg-cream/70 border border-soft-gray/45 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple/50 min-h-[180px] leading-relaxed"
+                                        placeholder="Separe parágrafos com duas quebras de linha..."
+                                    />
+                                    <p className="text-xs text-text-soft">
+                                        Dica: use <code className="px-1 bg-lilac/30 rounded">*palavra*</code> para itálico em destaque e{' '}
+                                        <code className="px-1 bg-lilac/30 rounded">QUOTE_BREAK</code> em uma linha isolada para criar um separador ornamental.
+                                    </p>
+                                </div>
+
+                                <div className="space-y-1.5 p-4 bg-lilac/15 rounded-xl border border-purple/20">
+                                    <label className="text-xs font-semibold text-plum uppercase tracking-wider flex items-center gap-2">
+                                        <Sparkles size={14} /> Frase de Interlúdio (entre capítulos)
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={editingPost.interludePhrase || ''}
+                                        onChange={(e) => setEditingPost({ ...editingPost, interludePhrase: e.target.value })}
+                                        className="w-full p-3 bg-warm-white border border-purple/25 rounded-xl font-cormorant italic text-base focus:outline-none focus:ring-2 focus:ring-purple/50"
+                                        placeholder="Uma frase poética para conectar ao próximo momento..."
+                                    />
+                                </div>
+
+                                <div className="flex justify-end gap-3 pt-4 border-t border-soft-gray/25">
+                                    <button
+                                        type="button"
+                                        onClick={() => setEditingPost(null)}
+                                        className="px-5 py-2.5 text-text-soft hover:bg-lilac/20 rounded-xl transition-colors"
+                                    >
+                                        Cancelar
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleSavePost}
+                                        className="px-6 py-2.5 bg-plum text-white rounded-xl shadow-md hover:opacity-95 transition-opacity flex items-center gap-2"
+                                    >
+                                        <Save size={17} /> Salvar capítulo
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="space-y-5">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div>
+                                    <h2 className="text-3xl font-cormorant italic font-semibold text-text-dark">
+                                        Capítulos da História
+                                    </h2>
+                                    <p className="text-xs text-text-soft">Reordene, edite ou adicione novas memórias.</p>
+                                </div>
+                                <button
+                                    onClick={handleCreatePost}
+                                    className="inline-flex items-center justify-center gap-2 bg-text-dark text-cream px-5 py-2.5 rounded-xl hover:opacity-90 transition-opacity shadow-sm text-sm"
+                                >
+                                    <Plus size={17} /> Novo momento
+                                </button>
+                            </div>
+
+                            {/* Search & Filter */}
+                            <div className="flex flex-col sm:flex-row gap-3">
+                                <div className="relative flex-1">
+                                    <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-soft" />
+                                    <input
+                                        type="text"
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        placeholder="Buscar capítulo por título, data ou frase..."
+                                        className="w-full pl-10 pr-4 py-2.5 bg-warm-white border border-soft-gray/40 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple/40"
+                                    />
+                                </div>
+                                <div className="flex gap-1.5 bg-warm-white p-1 rounded-xl border border-soft-gray/40">
+                                    {(['all', 'text', 'chat', 'image'] as const).map(filter => (
+                                        <button
+                                            key={filter}
+                                            onClick={() => setTypeFilter(filter)}
+                                            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                                                typeFilter === filter
+                                                    ? 'bg-plum text-white'
+                                                    : 'text-text-soft hover:bg-lilac/20'
+                                            }`}
+                                        >
+                                            {filter === 'all' ? 'Todos' : TYPE_LABELS[filter]}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Posts List */}
+                            <div className="space-y-3">
+                                {filteredPosts.length === 0 ? (
+                                    <div className="bg-warm-white rounded-2xl p-10 text-center border border-soft-gray/30 text-text-soft">
+                                        Nenhum capítulo encontrado para esse filtro.
+                                    </div>
+                                ) : (
+                                    filteredPosts.map((post) => {
+                                        const realIndex = posts.findIndex(p => p.id === post.id);
+                                        const isConfirmingDelete = deleteConfirmId === post.id;
+
+                                        return (
+                                            <div
+                                                key={post.id}
+                                                className="bg-warm-white p-4 rounded-2xl border border-soft-gray/35 hover:border-purple/40 shadow-xs transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                                            >
+                                                <div className="flex items-center gap-3.5 min-w-0">
+                                                    <span className="text-xs font-mono text-text-soft/70 w-6 text-center shrink-0">
+                                                        {String(realIndex + 1).padStart(2, '0')}
+                                                    </span>
+                                                    <div className="w-11 h-11 rounded-full bg-lilac/35 flex items-center justify-center text-xl shrink-0">
+                                                        {post.emoji}
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <h3 className="font-cormorant text-xl font-semibold text-text-dark truncate">
+                                                            {post.title}
+                                                        </h3>
+                                                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-text-soft">
+                                                            <span className="px-2 py-0.5 rounded-full bg-cream border border-soft-gray/35 uppercase tracking-wider">
+                                                                {TYPE_LABELS[post.type]}
+                                                            </span>
+                                                            {post.dateLabel && <span className="truncate">{post.dateLabel}</span>}
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex items-center justify-end gap-1.5 shrink-0">
+                                                    <button
+                                                        onClick={() => handleMovePost(post.id, -1)}
+                                                        disabled={realIndex === 0}
+                                                        className="p-2 text-text-soft hover:text-text-dark hover:bg-lilac/20 rounded-lg disabled:opacity-30"
+                                                        title="Mover para cima"
+                                                        aria-label="Mover capítulo para cima"
+                                                    >
+                                                        <ArrowUp size={16} />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleMovePost(post.id, 1)}
+                                                        disabled={realIndex === posts.length - 1}
+                                                        className="p-2 text-text-soft hover:text-text-dark hover:bg-lilac/20 rounded-lg disabled:opacity-30"
+                                                        title="Mover para baixo"
+                                                        aria-label="Mover capítulo para baixo"
+                                                    >
+                                                        <ArrowDown size={16} />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => onExit(post.id)}
+                                                        className="p-2 text-text-soft hover:text-plum hover:bg-lilac/20 rounded-lg"
+                                                        title="Visualizar este capítulo no site"
+                                                        aria-label="Visualizar capítulo no site"
+                                                    >
+                                                        <Eye size={16} />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => setEditingPost(post)}
+                                                        className="p-2 text-text-soft hover:text-plum hover:bg-lilac/20 rounded-lg"
+                                                        title="Editar capítulo"
+                                                        aria-label="Editar capítulo"
+                                                    >
+                                                        <Edit2 size={16} />
+                                                    </button>
+                                                    {isConfirmingDelete ? (
+                                                        <div className="flex items-center gap-1 ml-1">
+                                                            <button
+                                                                onClick={() => handleDeletePost(post.id)}
+                                                                className="px-2.5 py-1 rounded-lg bg-red-600 text-white text-xs font-medium"
+                                                            >
+                                                                Excluir
+                                                            </button>
+                                                            <button
+                                                                onClick={() => setDeleteConfirmId(null)}
+                                                                className="px-2 py-1 rounded-lg bg-cream text-text-soft text-xs"
+                                                            >
+                                                                Não
+                                                            </button>
+                                                        </div>
+                                                    ) : (
+                                                        <button
+                                                            onClick={() => setDeleteConfirmId(post.id)}
+                                                            className="p-2 text-text-soft hover:text-red-500 hover:bg-red-50 rounded-lg"
+                                                            title="Excluir capítulo"
+                                                            aria-label="Excluir capítulo"
                                                         >
                                                             <Trash2 size={16} />
                                                         </button>
-                                                     </div>
+                                                    )}
                                                 </div>
-                                            ))}
-                                            <button 
-                                                onClick={() => setEditingPost({
-                                                    ...editingPost, 
-                                                    chatMessages: [...(editingPost.chatMessages || []), { id: Date.now().toString(), text: '', time: '00:00', isRight: false }]
-                                                })}
-                                                className="text-sm text-purple font-bold flex items-center gap-1"
-                                            >
-                                                <Plus size={14} /> Add Message
-                                            </button>
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
+                        </div>
+                    )
+                ) : (
+                    <div className="space-y-6 animate-fadeInUp">
+                        <div className="bg-warm-white rounded-2xl shadow-sm border border-soft-gray/35 overflow-hidden">
+                            <div className="p-5 sm:p-6 border-b border-soft-gray/25">
+                                <h2 className="font-cormorant italic text-2xl text-text-dark">
+                                    Identidade, Trilha Sonora e Final
+                                </h2>
+                                <p className="text-xs text-text-soft mt-0.5">
+                                    Alterações são salvas automaticamente no navegador.
+                                </p>
+                            </div>
+
+                            <div className="p-5 sm:p-6 space-y-6">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-semibold text-text-soft uppercase">Nome do Casal</label>
+                                        <input
+                                            value={config.coupleName}
+                                            onChange={e => updateConfigField('coupleName', e.target.value)}
+                                            className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-semibold text-text-soft uppercase">Subtítulo da Capa</label>
+                                        <input
+                                            value={config.subtitle}
+                                            onChange={e => updateConfigField('subtitle', e.target.value)}
+                                            className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-semibold text-text-soft uppercase">Monograma / Símbolo</label>
+                                        <input
+                                            value={config.avatarLetter}
+                                            onChange={e => updateConfigField('avatarLetter', e.target.value)}
+                                            className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-semibold text-text-soft uppercase">Data de Início (Contador)</label>
+                                        <input
+                                            type="date"
+                                            value={config.startDate || ''}
+                                            onChange={e => updateConfigField('startDate', e.target.value)}
+                                            className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl"
+                                        />
+                                    </div>
+                                </div>
+
+                                <hr className="border-soft-gray/25" />
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-semibold text-text-soft uppercase flex items-center gap-1.5">
+                                            <Music size={13} /> Nome da Música
+                                        </label>
+                                        <input
+                                            value={config.musicTitle}
+                                            onChange={e => updateConfigField('musicTitle', e.target.value)}
+                                            className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-semibold text-text-soft uppercase flex items-center gap-1.5">
+                                            <Music size={13} /> Artista
+                                        </label>
+                                        <input
+                                            value={config.musicArtist}
+                                            onChange={e => updateConfigField('musicArtist', e.target.value)}
+                                            className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5 md:col-span-2">
+                                        <label className="text-xs font-semibold text-text-soft uppercase flex items-center gap-1.5">
+                                            <Music size={13} /> Link do YouTube (prioritário)
+                                        </label>
+                                        <input
+                                            value={config.youtubeUrl || ''}
+                                            onChange={e => updateConfigField('youtubeUrl', e.target.value)}
+                                            className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl font-mono text-sm"
+                                            placeholder="https://www.youtube.com/watch?v=..."
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5 md:col-span-2">
+                                        <label className="text-xs font-semibold text-text-soft uppercase flex items-center gap-1.5">
+                                            <Music size={13} /> Link do SoundCloud (alternativo)
+                                        </label>
+                                        <input
+                                            value={config.soundcloudUrl || ''}
+                                            onChange={e => updateConfigField('soundcloudUrl', e.target.value)}
+                                            className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl font-mono text-sm"
+                                            placeholder="https://soundcloud.com/artista/musica"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5 md:col-span-2">
+                                        <label className="text-xs font-semibold text-text-soft uppercase">Trecho da Letra</label>
+                                        <input
+                                            value={config.musicLyric}
+                                            onChange={e => updateConfigField('musicLyric', e.target.value)}
+                                            className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl"
+                                        />
+                                    </div>
+                                </div>
+
+                                <hr className="border-soft-gray/25" />
+
+                                <div className="space-y-4">
+                                    <div className="flex items-center justify-between gap-4">
+                                        <div>
+                                            <h3 className="text-sm font-semibold text-plum uppercase tracking-wider">
+                                                Modo Minimalista (Ocultar tudo)
+                                            </h3>
+                                            <p className="text-xs text-text-soft">Exibe apenas a mensagem e a música, ocultando capítulos e menus.</p>
                                         </div>
-                                    )}
-
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Main Content (Paragraphs)</label>
-                                        <textarea 
-                                            value={editingPost.content.join('\n\n')} 
-                                            onChange={(e) => setEditingPost({...editingPost, content: e.target.value.split('\n\n')})}
-                                            className="w-full p-4 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple/50 min-h-[200px] leading-relaxed"
-                                            placeholder="Separate paragraphs with double enter..."
-                                        />
-                                        <p className="text-xs text-gray-400">Tip: Use *italic* for emphasis. Use 'QUOTE_BREAK' on a new line to insert the large quote style.</p>
-                                    </div>
-
-                                    {/* Interlude Phrase */}
-                                    <div className="space-y-2 p-4 bg-purple/5 rounded-lg border border-purple/10">
-                                        <label className="text-xs font-bold text-purple uppercase tracking-wider flex items-center gap-2"><Sparkles size={14}/> Interlude Phrase (Following this post)</label>
-                                        <input 
-                                            type="text" 
-                                            value={editingPost.interludePhrase || ''} 
-                                            onChange={(e) => setEditingPost({...editingPost, interludePhrase: e.target.value})}
-                                            className="w-full p-3 bg-white border border-purple/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple/50 font-cormorant italic"
-                                            placeholder="A poetic phrase to transition to the next moment..."
-                                        />
-                                    </div>
-
-                                    <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
-                                        <button onClick={() => setEditingPost(null)} className="px-6 py-2 text-gray-500 hover:bg-gray-100 rounded-lg transition-colors">Cancel</button>
-                                        <button onClick={handleSavePost} className="px-6 py-2 bg-purple text-white rounded-lg shadow-md hover:bg-opacity-90 transition-colors flex items-center gap-2">
-                                            <Save size={18} /> Save Changes
+                                        <button
+                                            type="button"
+                                            onClick={() => updateConfigField('minimalMode', !config.minimalMode)}
+                                            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                                                config.minimalMode
+                                                    ? 'bg-plum text-white'
+                                                    : 'bg-cream border border-soft-gray/45 text-text-soft'
+                                            }`}
+                                        >
+                                            {config.minimalMode ? 'Ativado' : 'Desativado'}
                                         </button>
                                     </div>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="grid gap-4">
-                                {posts.map((post) => (
-                                    <div key={post.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow flex items-center justify-between group">
-                                        <div className="flex items-center gap-4">
-                                            <div className="w-10 h-10 rounded-full bg-lilac/30 flex items-center justify-center text-xl">
-                                                {post.emoji}
-                                            </div>
-                                            <div>
-                                                <h3 className="font-bold font-cormorant text-lg text-gray-800">{post.title}</h3>
-                                                <p className="text-xs text-gray-500 font-mono uppercase tracking-wide">{post.type}</p>
-                                            </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div className="space-y-1.5">
+                                            <label className="text-xs font-semibold text-text-soft uppercase">Mensagem Principal</label>
+                                            <input
+                                                value={config.minimalMessage || ''}
+                                                onChange={e => updateConfigField('minimalMessage', e.target.value)}
+                                                className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl"
+                                            />
                                         </div>
-                                        <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <button onClick={() => setEditingPost(post)} className="p-2 text-gray-400 hover:text-purple hover:bg-lilac/10 rounded-lg">
-                                                <Edit2 size={18} />
-                                            </button>
-                                            <button onClick={() => handleDeletePost(post.id)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg">
-                                                <Trash2 size={18} />
-                                            </button>
+                                        <div className="space-y-1.5">
+                                            <label className="text-xs font-semibold text-text-soft uppercase">Submensagem</label>
+                                            <input
+                                                value={config.minimalSubmessage || ''}
+                                                onChange={e => updateConfigField('minimalSubmessage', e.target.value)}
+                                                className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl"
+                                            />
                                         </div>
                                     </div>
-                                ))}
+                                </div>
+
+                                <hr className="border-soft-gray/25" />
+
+                                <div className="space-y-4">
+                                    <h3 className="text-sm font-semibold text-plum uppercase tracking-wider flex items-center gap-2">
+                                        <Heart size={14} /> Seção Final / Revelação
+                                    </h3>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div className="space-y-1.5">
+                                            <label className="text-xs font-semibold text-text-soft uppercase">Título ao Revelar</label>
+                                            <input
+                                                value={config.proposalTitle}
+                                                onChange={e => updateConfigField('proposalTitle', e.target.value)}
+                                                className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl"
+                                            />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <label className="text-xs font-semibold text-text-soft uppercase">Texto do Botão de Aceite</label>
+                                            <input
+                                                value={config.proposalAcceptLabel}
+                                                onChange={e => updateConfigField('proposalAcceptLabel', e.target.value)}
+                                                className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-semibold text-text-soft uppercase">Mensagem Principal</label>
+                                        <textarea
+                                            value={config.proposalText}
+                                            onChange={e => updateConfigField('proposalText', e.target.value)}
+                                            className="w-full p-3 bg-cream/70 border border-soft-gray/45 rounded-xl h-24"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-semibold text-text-soft uppercase">Mensagem Após Aceite</label>
+                                        <input
+                                            value={config.proposalAcceptedMessage}
+                                            onChange={e => updateConfigField('proposalAcceptedMessage', e.target.value)}
+                                            className="w-full p-2.5 bg-cream/70 border border-soft-gray/45 rounded-xl"
+                                        />
+                                    </div>
+                                </div>
                             </div>
-                        )}
-                    </div>
-                ) : (
-                    <div className="bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden animate-fadeInUp">
-                        <div className="p-6 border-b border-gray-100">
-                             <h3 className="font-bold text-lg font-cormorant">Site Configuration</h3>
                         </div>
-                        <div className="p-6 space-y-6">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                    <label className="text-xs font-bold text-gray-500 uppercase">Couple Name</label>
-                                    <input value={config.coupleName} onChange={e => updateConfig('coupleName', e.target.value)} className="w-full p-2 border rounded" />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-xs font-bold text-gray-500 uppercase">Subtitle</label>
-                                    <input value={config.subtitle} onChange={e => updateConfig('subtitle', e.target.value)} className="w-full p-2 border rounded" />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-xs font-bold text-gray-500 uppercase">Avatar Letter</label>
-                                    <input value={config.avatarLetter} onChange={e => updateConfig('avatarLetter', e.target.value)} className="w-full p-2 border rounded" />
-                                </div>
-                            </div>
-                            
-                            <hr className="border-gray-100" />
-                            
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                    <label className="text-xs font-bold text-gray-500 uppercase flex items-center gap-2"><Music size={14}/> Music Title</label>
-                                    <input value={config.musicTitle} onChange={e => updateConfig('musicTitle', e.target.value)} className="w-full p-2 border rounded" />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-xs font-bold text-gray-500 uppercase flex items-center gap-2"><Music size={14}/> Artist</label>
-                                    <input value={config.musicArtist} onChange={e => updateConfig('musicArtist', e.target.value)} className="w-full p-2 border rounded" />
-                                </div>
-                                <div className="space-y-2 md:col-span-2">
-                                    <label className="text-xs font-bold text-gray-500 uppercase flex items-center gap-2"><Music size={14}/> SoundCloud URL (Song link)</label>
-                                    <input 
-                                        value={config.soundcloudUrl || ''} 
-                                        onChange={e => updateConfig('soundcloudUrl', e.target.value)} 
-                                        className="w-full p-2 border rounded font-mono text-sm"
-                                        placeholder="https://soundcloud.com/user/song-title"
-                                    />
-                                    <p className="text-xs text-gray-400">Copy the full link of the song from SoundCloud.</p>
-                                </div>
-                                <div className="space-y-2 md:col-span-2">
-                                    <label className="text-xs font-bold text-gray-500 uppercase flex items-center gap-2"><Music size={14}/> Lyric Snippet</label>
-                                    <input value={config.musicLyric} onChange={e => updateConfig('musicLyric', e.target.value)} className="w-full p-2 border rounded" />
-                                </div>
-                            </div>
 
-                             <hr className="border-gray-100" />
-
-                             <div className="space-y-2">
-                                <label className="text-xs font-bold text-gray-500 uppercase flex items-center gap-2"><Heart size={14}/> Proposal Text</label>
-                                <textarea value={config.proposalText} onChange={e => updateConfig('proposalText', e.target.value)} className="w-full p-2 border rounded h-24" />
+                        {/* Backup & Reset Card */}
+                        <div className="bg-warm-white rounded-2xl shadow-sm border border-soft-gray/35 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div>
+                                <h3 className="font-cormorant italic text-xl text-text-dark">Backup e Restauração</h3>
+                                <p className="text-xs text-text-soft">Exporte sua história em JSON, importe um arquivo salvo ou restaure os textos originais.</p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2.5">
+                                <button
+                                    onClick={handleExportJson}
+                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-soft-gray/45 text-xs font-medium hover:bg-lilac/20 transition-colors"
+                                >
+                                    <Download size={14} /> Exportar JSON
+                                </button>
+                                <button
+                                    onClick={() => fileInputRef.current?.click()}
+                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-soft-gray/45 text-xs font-medium hover:bg-lilac/20 transition-colors"
+                                >
+                                    <Upload size={14} /> Importar JSON
+                                </button>
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept="application/json"
+                                    onChange={handleImportJson}
+                                    className="hidden"
+                                />
+                                {!resetConfirmOpen ? (
+                                    <button
+                                        onClick={() => setResetConfirmOpen(true)}
+                                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-red-200 text-red-600 text-xs font-medium hover:bg-red-50 transition-colors"
+                                    >
+                                        <RotateCcw size={14} /> Restaurar padrão
+                                    </button>
+                                ) : (
+                                    <div className="flex items-center gap-1.5">
+                                        <button
+                                            onClick={() => {
+                                                onResetDefaults();
+                                                setResetConfirmOpen(false);
+                                                showToast('Conteúdo restaurado para o padrão original.');
+                                            }}
+                                            className="px-3 py-2 rounded-xl bg-red-600 text-white text-xs font-medium"
+                                        >
+                                            Confirmar restauração
+                                        </button>
+                                        <button
+                                            onClick={() => setResetConfirmOpen(false)}
+                                            className="px-3 py-2 rounded-xl bg-cream text-text-soft text-xs"
+                                        >
+                                            Cancelar
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </div>
