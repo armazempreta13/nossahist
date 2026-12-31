@@ -545,11 +545,12 @@ const MusicPlayer: React.FC<MusicPlayerProps> = ({
               shouldPlay ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10 pointer-events-none'
           } ${isMinimized ? 'w-auto' : 'left-4 md:left-auto md:right-6 md:bottom-6 md:w-[310px]'}`;
 
-    // Unoccluded portal on document.body (z-[1] above bg-cream, sub-quantization 0.004 opacity)
+    // Clipped behind root background on document.body so OOPIF video layer never paints visibly
     const mediaPortal = typeof document !== 'undefined'
         ? createPortal(
               <div
-                  className="fixed bottom-2 right-2 w-[200px] h-[113px] overflow-hidden opacity-[0.004] pointer-events-none z-[1]"
+                  className="fixed bottom-2 right-2 w-[200px] h-[113px] overflow-hidden opacity-0 pointer-events-none -z-10"
+                  style={{ clipPath: 'inset(50%)' }}
                   aria-hidden="true"
               >
                   {useYouTube ? (
